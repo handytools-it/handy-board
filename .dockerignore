@@ -1,0 +1,15 @@
+node_modules
+dist
+data
+release
+.env
+backups
+.git
+tests
+*.log
+CLAUDE.local.md
+
+desktop
+.claude
+.github
+docs/pictures

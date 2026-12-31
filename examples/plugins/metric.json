@@ -1,0 +1,36 @@
+{
+  "handyboard_plugin": 1,
+  "id": "metric",
+  "name": { "pl": "Wskaźniki", "en": "Metrics" },
+  "version": "1.0.0",
+  "about": { "pl": "Duża liczba z celem. Program może ją odświeżać przez API.", "en": "A big number with a target. A program can keep it fresh through the API." },
+  "author": "Handy Board",
+  "license": "AGPL-3.0-or-later",
+  "elements": [
+    {
+      "id": "number",
+      "name": { "pl": "Wskaźnik", "en": "Metric" },
+      "icon": "📈",
+      "w": 220,
+      "h": 150,
+      "color": "white",
+      "title": { "pl": "Co mierzymy?", "en": "What do we measure?" },
+      "fields": [
+        { "id": "value", "label": { "pl": "Teraz", "en": "Now" }, "type": "number", "default": 0 },
+        { "id": "goal", "label": { "pl": "Cel", "en": "Target" }, "type": "number" },
+        { "id": "trend", "label": { "pl": "Kierunek", "en": "Trend" }, "type": "select", "options": [
+          { "id": "up", "label": "▲", "color": "green" },
+          { "id": "flat", "label": "▬", "color": "gray" },
+          { "id": "down", "label": "▼", "color": "red" }
+        ] }
+      ],
+      "look": [
+        { "draw": "rect", "radius": 10, "fill": "$color", "stroke": "gray" },
+        { "draw": "text", "x": 16, "y": 14, "w": "100%-32", "text": "{{text}}", "size": 14, "color": "gray" },
+        { "draw": "text", "x": 16, "y": 42, "w": "100%-60", "text": "{{value}}", "size": 44, "bold": true },
+        { "draw": "text", "x": "100%-44", "y": 54, "w": 28, "text": "{{trend}}", "size": 22, "align": "right", "color": { "by": "trend", "else": "gray" } },
+        { "draw": "text", "when": "goal", "x": 16, "y": "100%-30", "text": "→ {{goal}}", "size": 13, "color": "gray" }
+      ]
+    }
+  ]
+}

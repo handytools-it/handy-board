@@ -1,0 +1,96 @@
+name: windows app
+# Builds the Windows installer and tries it on a real Windows: tests/live-win.ts. By hand: Actions, windows app, Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      tunnel:
+        description: Also open a board to the internet and wait for guests (tests/live-host.ts)
+        type: choice
+        options: [none, Pinggy, Cloudflare]
+        default: none
+      minutes:
+        description: How long guests can come in
+        default: '20'
+      ready:
+        description: Try a finished installer instead of building one - the tag of the release that holds it
+        default: ''
+      sum:
+        description: SHA-256 of that installer
+        default: ''
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - if: inputs.ready == ''
+        run: npm ci
+        working-directory: desktop
+      - if: inputs.ready == ''
+        run: npm run dist -- win-x64
+        working-directory: desktop
+      # the very file people download, byte for byte, instead of one built here
+      - if: inputs.ready != ''
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.ready }}', SUM: '${{ inputs.sum }}' }
+        run: |
+          mkdir -p release/desktop
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*-windows-x64.exe' -D release/desktop
+          cd release/desktop; got=$(sha256sum *-windows-x64.exe | cut -d' ' -f1); ls -l; echo "$got"
+          [ -n "$SUM" ] && [ "$got" = "$SUM" ]
+      - run: npx tsx tests/live-win.ts
+      # the file the window of the program asks for, from Cloudflare's own page of releases
+      - if: inputs.tunnel == 'Cloudflare'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe -OutFile "$env:RUNNER_TEMP\cloudflared.exe"
+          if ((Get-FileHash "$env:RUNNER_TEMP\cloudflared.exe").Hash -ne '6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264') { throw 'not the published file' }
+      # from bash, because what PowerShell starts here ends together with its step
+      - if: inputs.tunnel != 'none'
+        shell: bash
+        env: { TOOL: '${{ inputs.tunnel }}', HOLD: '${{ inputs.minutes }}' }
+        run: |
+          export CLOUDFLARED="$RUNNER_TEMP\\cloudflared.exe"
+          nohup node node_modules/tsx/dist/cli.mjs tests/live-host.ts > host.log 2>&1 &
+          until [ -f "release-shots/host-$TOOL/link.json" ] || grep -q '  BAD' host.log; do sleep 2; done
+          cat host.log
+      # the link reaches whoever started this while the board is still open
+      - if: inputs.tunnel != 'none'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: link, path: 'release-shots/host-*/link.json', retention-days: 1 }
+      - if: inputs.tunnel != 'none'
+        shell: bash
+        timeout-minutes: 50
+        run: |
+          # use.json is written every five seconds: when it stops, the program is gone
+          until grep -qE '^Done|  BAD' host.log; do sleep 10; [ -n "$(find release-shots/host-*/use.json -mmin -2)" ] || { echo 'the program is gone'; break; }; done
+          sleep 5; cat host.log; grep -q '^Done' host.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: windows-screens, path: release-shots, retention-days: 14, if-no-files-found: ignore }
+  # guests from a second computer, so that the check does not depend on the network of whoever started it
+  guests:
+    if: inputs.tunnel != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - env: { GH_TOKEN: '${{ github.token }}', PHOTO: '3' }
+        run: |
+          until gh run download ${{ github.run_id }} -R ${{ github.repository }} -n link -D link 2>/dev/null; do sleep 10; done
+          export LINK=$(node -p "require('./' + require('fs').globSync('link/**/link.json')[0]).link")
+          echo "::add-mask::$LINK"
+          for i in $(seq 60); do curl -sf -m 8 -o /dev/null -H 'X-Pinggy-No-Screen: 1' "$(node -p 'new URL(process.env.LINK).origin')/api/health" && break; echo "not yet: $i"; sleep 10; done
+          STEPS=5,10,20,30 SECS=30 npx tsx tests/load/far.ts

@@ -1,0 +1,18 @@
+# For a server that has no web server yet: ./deploy/install.sh board.example.com --https
+# Adds a small Caddy of the board's own on ports 80 and 443. It gets and renews the certificate by itself.
+services:
+  https:
+    image: caddy:2
+    container_name: handy-board-https
+    restart: unless-stopped
+    environment:
+      BOARD_DOMAIN: ${BOARD_DOMAIN:?}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/proxy/Caddyfile.own:/etc/caddy/Caddyfile:ro
+      - https-data:/data
+      - https-config:/config
+    depends_on: [board]
+volumes:
+  https-data:
+  https-config:

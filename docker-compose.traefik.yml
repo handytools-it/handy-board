@@ -1,0 +1,12 @@
+# For a server where Traefik watches Docker: ./deploy/install.sh board.example.com --traefik
+# Set TRAEFIK_ENTRYPOINT and TRAEFIK_RESOLVER in .env to the names from your Traefik settings.
+services:
+  board:
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${PROXY_NETWORK:?}
+      traefik.http.routers.handy-board.rule: Host(`${BOARD_DOMAIN:?}`)
+      traefik.http.routers.handy-board.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.handy-board.tls: "true"
+      traefik.http.routers.handy-board.tls.certresolver: ${TRAEFIK_RESOLVER:-letsencrypt}
+      traefik.http.services.handy-board.loadbalancer.server.port: "3030"

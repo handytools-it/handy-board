@@ -1,0 +1,24 @@
+# Handy Board without Docker, as a systemd service. See docs/INSTALL.md
+[Unit]
+Description=Handy Board
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=handyboard
+WorkingDirectory=/opt/handy-board
+EnvironmentFile=/opt/handy-board/.env
+Environment=NODE_ENV=production HOST=127.0.0.1 DATA_DIR=/var/lib/handy-board
+ExecStart=/usr/bin/env node --disable-warning=ExperimentalWarning dist/server.mjs
+Restart=always
+# The board may write to its own data and nowhere else
+StateDirectory=handy-board
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

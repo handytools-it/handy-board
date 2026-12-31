@@ -1,0 +1,5 @@
+# Used by docker-compose.https.yml: a small Caddy that belongs to the board and gets the certificate by itself
+{$BOARD_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy board:3030
+}

@@ -1,0 +1,66 @@
+name: handy-board
+services:
+  board:
+    build: .
+    image: handy-board:latest
+    container_name: handy-board
+    restart: unless-stopped
+    environment:
+      BASE_URL: ${BASE_URL:?Set BASE_URL in .env, for example https://board.example.com}
+      APP_NAME: ${APP_NAME:-Handy Board}
+      APP_SECRET: ${APP_SECRET:?Run deploy/install.sh, it creates the secrets}
+      SETUP_TOKEN: ${SETUP_TOKEN:?Run deploy/install.sh, it creates the secrets}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-50}
+      MAX_BOARD_MB: ${MAX_BOARD_MB:-10}
+      MAX_BOARD_FILES_MB: ${MAX_BOARD_FILES_MB:-500}
+      LINK_PREVIEWS: ${LINK_PREVIEWS:-on}
+      DEMO: ${DEMO:-off}
+      DEMO_DAYS: ${DEMO_DAYS:-7}
+      DEMO_SEATS: ${DEMO_SEATS:-40}
+      DEMO_MINUTES: ${DEMO_MINUTES:-60}
+      DEMO_VISITS_A_WEEK: ${DEMO_VISITS_A_WEEK:-3}
+      DEMO_PEOPLE: ${DEMO_PEOPLE:-20}
+      DEMO_AGENTS: ${DEMO_AGENTS:-2}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SITE_URL: ${SITE_URL:-}
+      INSTALL_URL: ${INSTALL_URL:-}
+      TRY_URL: ${TRY_URL:-}
+      OPERATOR_NAME: ${OPERATOR_NAME:-}
+      OPERATOR_CONTACT: ${OPERATOR_CONTACT:-}
+      OPERATOR_INFO_URL: ${OPERATOR_INFO_URL:-}
+      OPERATOR_TERMS_URL: ${OPERATOR_TERMS_URL:-}
+      SOURCE_URL: ${SOURCE_URL:-}
+      # A web server stands in front and says who comes. install.sh turns this off when the port itself is open to the network
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+    ports:
+      # Only this machine can reach the port. The world comes in through a web server with HTTPS (docs/INSTALL.md).
+      # HOST_BIND=0.0.0.0 opens it to the network, for a board used at home or in an office without a domain
+      - "${HOST_BIND:-127.0.0.1}:${HOST_PORT:-3030}:3030"
+    volumes:
+      - data:/data
+    extra_hosts:
+      # lets the assistant reach Ollama or LM Studio running on the server itself
+      - "host.docker.internal:host-gateway"
+    # a guard for the other programs on the server: the board restarts instead of taking all the memory
+    mem_limit: ${MEM_LIMIT:-1500m}
+    # when the processor is short, the other programs on the server go first (1024 is an ordinary share)
+    cpu_shares: ${CPU_SHARES:-512}
+    # what the program writes to its log does not grow without end: three files of 10 MB
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:

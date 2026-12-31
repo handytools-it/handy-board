@@ -1,0 +1,1719 @@
+[
+ {
+  "name": "adler32",
+  "version": "1.2.0",
+  "licence": "Zlib",
+  "source": "https://github.com/remram44/adler32-rs",
+  "file": "adler32-1.2.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "adler",
+  "version": "1.0.2",
+  "licence": "0BSD OR MIT OR Apache-2.0",
+  "source": "https://github.com/jonas-schievink/adler.git",
+  "file": "adler-1.0.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "aho-corasick",
+  "version": "1.1.3",
+  "licence": "Unlicense OR MIT",
+  "source": "https://github.com/BurntSushi/aho-corasick",
+  "file": "aho-corasick-1.1.3.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "alloc-no-stdlib",
+  "version": "2.0.4",
+  "licence": "BSD-3-Clause",
+  "source": "https://github.com/dropbox/rust-alloc-no-stdlib",
+  "file": "alloc-no-stdlib-2.0.4.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "alloc-stdlib",
+  "version": "0.2.2",
+  "licence": "BSD-3-Clause",
+  "source": "https://github.com/dropbox/rust-alloc-no-stdlib",
+  "file": "alloc-stdlib-0.2.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "anstream",
+  "version": "0.6.13",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-cli/anstyle.git",
+  "file": "anstream-0.6.13.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "anstyle-parse",
+  "version": "0.2.3",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-cli/anstyle.git",
+  "file": "anstyle-parse-0.2.3.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "anstyle-query",
+  "version": "1.0.2",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-cli/anstyle",
+  "file": "anstyle-query-1.0.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "anstyle-wincon",
+  "version": "3.0.2",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-cli/anstyle.git",
+  "file": "anstyle-wincon-3.0.2.txt",
+  "targets": [
+   "x86_64-pc-windows-msvc"
+  ]
+ },
+ {
+  "name": "anstyle",
+  "version": "1.0.6",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-cli/anstyle.git",
+  "file": "anstyle-1.0.6.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "arrayref",
+  "version": "0.3.7",
+  "licence": "BSD-2-Clause",
+  "source": "https://github.com/droundy/arrayref",
+  "file": "arrayref-0.3.7.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "arrayvec",
+  "version": "0.5.2",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/bluss/arrayvec",
+  "file": "arrayvec-0.5.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "arrayvec",
+  "version": "0.7.4",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/bluss/arrayvec",
+  "file": "arrayvec-0.7.4.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "base64",
+  "version": "0.21.7",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/marshallpierce/rust-base64",
+  "file": "base64-0.21.7.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "bitflags",
+  "version": "1.3.2",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/bitflags/bitflags",
+  "file": "bitflags-1.3.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "bitflags",
+  "version": "2.5.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/bitflags/bitflags",
+  "file": "bitflags-2.5.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "bitvec",
+  "version": "1.0.1",
+  "licence": "MIT",
+  "source": "https://github.com/bitvecto-rs/bitvec",
+  "file": "bitvec-1.0.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "brotli-decompressor",
+  "version": "2.5.1",
+  "licence": "BSD-3-Clause/MIT",
+  "source": "https://github.com/dropbox/rust-brotli-decompressor",
+  "file": "brotli-decompressor-2.5.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "brotli",
+  "version": "3.5.0",
+  "licence": "BSD-3-Clause OR MIT",
+  "source": "https://github.com/dropbox/rust-brotli",
+  "file": "brotli-3.5.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "bytemuck",
+  "version": "1.15.0",
+  "licence": "Zlib OR Apache-2.0 OR MIT",
+  "source": "https://github.com/Lokathor/bytemuck",
+  "file": "bytemuck-1.15.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "bytes",
+  "version": "1.5.0",
+  "licence": "MIT",
+  "source": "https://github.com/tokio-rs/bytes",
+  "file": "bytes-1.5.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "cfg-if",
+  "version": "1.0.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/alexcrichton/cfg-if",
+  "file": "cfg-if-1.0.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "color_quant",
+  "version": "1.1.0",
+  "licence": "MIT",
+  "source": "https://github.com/image-rs/color_quant.git",
+  "file": "color_quant-1.1.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "colorchoice",
+  "version": "1.0.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-cli/anstyle",
+  "file": "colorchoice-1.0.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "crc32fast",
+  "version": "1.4.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/srijs/rust-crc32fast",
+  "file": "crc32fast-1.4.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "data-url",
+  "version": "0.2.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/servo/rust-url",
+  "file": "data-url-0.2.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "deflate",
+  "version": "1.0.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/image-rs/deflate-rs",
+  "file": "deflate-1.0.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "env_filter",
+  "version": "0.1.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-cli/env_logger",
+  "file": "env_filter-0.1.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "env_logger",
+  "version": "0.11.3",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-cli/env_logger",
+  "file": "env_logger-0.11.3.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "flate2",
+  "version": "1.0.28",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/flate2-rs",
+  "file": "flate2-1.0.28.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "float-cmp",
+  "version": "0.9.0",
+  "licence": "MIT",
+  "source": "https://github.com/mikedilger/float-cmp",
+  "file": "float-cmp-0.9.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "fontconfig-parser",
+  "version": "0.5.6",
+  "licence": "MIT",
+  "source": "https://github.com/Riey/fontconfig-parser",
+  "file": "fontconfig-parser-0.5.6.txt",
+  "targets": [
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "fontdb",
+  "version": "0.14.1",
+  "licence": "MIT",
+  "source": "https://github.com/RazrFalcon/fontdb",
+  "file": "fontdb-0.14.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "four-cc",
+  "version": "0.3.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/dholroyd/four-cc",
+  "file": "four-cc-0.3.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "funty",
+  "version": "2.0.0",
+  "licence": "MIT",
+  "source": "https://github.com/myrrlyn/funty",
+  "file": "funty-2.0.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "futures-channel",
+  "version": "0.3.34",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/futures-rs",
+  "file": "futures-channel-0.3.34.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "futures-core",
+  "version": "0.3.34",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/futures-rs",
+  "file": "futures-core-0.3.34.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "futures-executor",
+  "version": "0.3.30",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/futures-rs",
+  "file": "futures-executor-0.3.30.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "futures-io",
+  "version": "0.3.34",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/futures-rs",
+  "file": "futures-io-0.3.34.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "futures-sink",
+  "version": "0.3.34",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/futures-rs",
+  "file": "futures-sink-0.3.34.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "futures-task",
+  "version": "0.3.34",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/futures-rs",
+  "file": "futures-task-0.3.34.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "futures-util",
+  "version": "0.3.34",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/futures-rs",
+  "file": "futures-util-0.3.34.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "futures",
+  "version": "0.3.30",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/futures-rs",
+  "file": "futures-0.3.30.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "gif",
+  "version": "0.12.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/image-rs/image-gif",
+  "file": "gif-0.12.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "humantime",
+  "version": "2.1.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/tailhook/humantime",
+  "file": "humantime-2.1.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "imagesize",
+  "version": "0.12.0",
+  "licence": "MIT",
+  "source": "https://github.com/Roughsketch/imagesize",
+  "file": "imagesize-0.12.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "itoa",
+  "version": "1.0.11",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/dtolnay/itoa",
+  "file": "itoa-1.0.11.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "jpeg-decoder",
+  "version": "0.3.1",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/image-rs/jpeg-decoder",
+  "file": "jpeg-decoder-0.3.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "kurbo",
+  "version": "0.10.4",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/linebender/kurbo",
+  "file": "kurbo-0.10.4.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "kurbo",
+  "version": "0.9.5",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/linebender/kurbo",
+  "file": "kurbo-0.9.5.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "libc",
+  "version": "0.2.153",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/libc",
+  "file": "libc-0.2.153.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "libloading",
+  "version": "0.8.3",
+  "licence": "ISC",
+  "source": "https://github.com/nagisa/rust_libloading/",
+  "file": "libloading-0.8.3.txt",
+  "targets": [
+   "x86_64-pc-windows-msvc"
+  ]
+ },
+ {
+  "name": "libmimalloc-sys",
+  "version": "0.1.35",
+  "licence": "MIT",
+  "source": "https://github.com/purpleprotocol/mimalloc_rust/tree/master/libmimalloc-sys",
+  "file": "libmimalloc-sys-0.1.35.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "log",
+  "version": "0.4.21",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/log",
+  "file": "log-0.4.21.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "memchr",
+  "version": "2.7.1",
+  "licence": "Unlicense OR MIT",
+  "source": "https://github.com/BurntSushi/memchr",
+  "file": "memchr-2.7.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "mimalloc",
+  "version": "0.1.39",
+  "licence": "MIT",
+  "source": "https://github.com/purpleprotocol/mimalloc_rust",
+  "file": "mimalloc-0.1.39.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "miniz_oxide",
+  "version": "0.5.4",
+  "licence": "MIT OR Zlib OR Apache-2.0",
+  "source": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
+  "file": "miniz_oxide-0.5.4.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "miniz_oxide",
+  "version": "0.7.2",
+  "licence": "MIT OR Zlib OR Apache-2.0",
+  "source": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
+  "file": "miniz_oxide-0.7.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "napi-sys",
+  "version": "2.3.0",
+  "licence": "MIT",
+  "source": "https://github.com/napi-rs/napi-rs",
+  "file": "napi-sys-2.3.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "napi",
+  "version": "2.16.1",
+  "licence": "MIT",
+  "source": "https://github.com/napi-rs/napi-rs",
+  "file": "napi-2.16.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "num_cpus",
+  "version": "1.16.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/seanmonstar/num_cpus",
+  "file": "num_cpus-1.16.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "once_cell",
+  "version": "1.19.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/matklad/once_cell",
+  "file": "once_cell-1.19.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "pathfinder_color",
+  "version": "0.5.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/servo/pathfinder",
+  "file": "pathfinder_color-0.5.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "pathfinder_content",
+  "version": "0.5.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/servo/pathfinder",
+  "file": "pathfinder_content-0.5.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "pathfinder_geometry",
+  "version": "0.5.1",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/servo/pathfinder",
+  "file": "pathfinder_geometry-0.5.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "pathfinder_simd",
+  "version": "0.5.2",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/servo/pathfinder",
+  "file": "pathfinder_simd-0.5.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "pico-args",
+  "version": "0.5.0",
+  "licence": "MIT",
+  "source": "https://github.com/RazrFalcon/pico-args",
+  "file": "pico-args-0.5.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "pin-project-lite",
+  "version": "0.2.19",
+  "licence": "Apache-2.0 OR MIT",
+  "source": "https://github.com/taiki-e/pin-project-lite",
+  "file": "pin-project-lite-0.2.19.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "png",
+  "version": "0.17.5",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/image-rs/image-png.git",
+  "file": "png-0.17.5.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "radium",
+  "version": "0.7.0",
+  "licence": "MIT",
+  "source": "https://github.com/bitvecto-rs/radium",
+  "file": "radium-0.7.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "rctree",
+  "version": "0.5.0",
+  "licence": "MIT",
+  "source": "https://github.com/RazrFalcon/rctree",
+  "file": "rctree-0.5.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "regex-automata",
+  "version": "0.4.6",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/regex/tree/master/regex-automata",
+  "file": "regex-automata-0.4.6.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "regex-syntax",
+  "version": "0.8.2",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/regex/tree/master/regex-syntax",
+  "file": "regex-syntax-0.8.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "regex",
+  "version": "1.10.4",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/regex",
+  "file": "regex-1.10.4.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "resvg",
+  "version": "0.34.1",
+  "licence": "MPL-2.0",
+  "source": "https://github.com/zimond/resvg/tree/3495d870",
+  "file": "resvg-0.34.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "rgb",
+  "version": "0.8.53",
+  "licence": "MIT",
+  "source": "https://github.com/kornelski/rust-rgb",
+  "file": "rgb-0.8.53.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "roxmltree",
+  "version": "0.18.1",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/RazrFalcon/roxmltree",
+  "file": "roxmltree-0.18.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "roxmltree",
+  "version": "0.19.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/RazrFalcon/roxmltree",
+  "file": "roxmltree-0.19.0.txt",
+  "targets": [
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "rustybuzz",
+  "version": "0.7.0",
+  "licence": "MIT",
+  "source": "https://github.com/RazrFalcon/rustybuzz",
+  "file": "rustybuzz-0.7.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "ryu",
+  "version": "1.0.17",
+  "licence": "Apache-2.0 OR BSL-1.0",
+  "source": "https://github.com/dtolnay/ryu",
+  "file": "ryu-1.0.17.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "safer-bytes",
+  "version": "0.2.0",
+  "licence": "MIT",
+  "source": "https://github.com/danieleades/safer-bytes",
+  "file": "safer-bytes-0.2.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "serde",
+  "version": "1.0.197",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/serde-rs/serde",
+  "file": "serde-1.0.197.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "serde_json",
+  "version": "1.0.115",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/serde-rs/json",
+  "file": "serde_json-1.0.115.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "simplecss",
+  "version": "0.2.1",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/RazrFalcon/simplecss",
+  "file": "simplecss-0.2.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "siphasher",
+  "version": "0.3.11",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/jedisct1/rust-siphash",
+  "file": "siphasher-0.3.11.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "slab",
+  "version": "0.4.9",
+  "licence": "MIT",
+  "source": "https://github.com/tokio-rs/slab",
+  "file": "slab-0.4.9.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "slotmap",
+  "version": "1.0.7",
+  "licence": "Zlib",
+  "source": "https://github.com/orlp/slotmap",
+  "file": "slotmap-1.0.7.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "smallvec",
+  "version": "1.13.2",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/servo/rust-smallvec",
+  "file": "smallvec-1.13.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "std (the Rust standard library)",
+  "version": "1.x",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/rust-lang/rust",
+  "file": "std-1.x.txt",
+  "targets": [
+   "all"
+  ]
+ },
+ {
+  "name": "strict-num",
+  "version": "0.1.1",
+  "licence": "MIT",
+  "source": "https://github.com/RazrFalcon/strict-num",
+  "file": "strict-num-0.1.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "svgtypes",
+  "version": "0.11.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/RazrFalcon/svgtypes",
+  "file": "svgtypes-0.11.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "svgtypes",
+  "version": "0.14.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/RazrFalcon/svgtypes",
+  "file": "svgtypes-0.14.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "tap",
+  "version": "1.0.1",
+  "licence": "MIT",
+  "source": "https://github.com/myrrlyn/tap",
+  "file": "tap-1.0.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "thiserror",
+  "version": "1.0.58",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/dtolnay/thiserror",
+  "file": "thiserror-1.0.58.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "tiny-skia-path",
+  "version": "0.10.0",
+  "licence": "BSD-3-Clause",
+  "source": "https://github.com/RazrFalcon/tiny-skia/tree/master/path",
+  "file": "tiny-skia-path-0.10.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "tiny-skia",
+  "version": "0.10.0",
+  "licence": "BSD-3-Clause",
+  "source": "https://github.com/RazrFalcon/tiny-skia",
+  "file": "tiny-skia-0.10.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "tinyvec",
+  "version": "1.6.0",
+  "licence": "Zlib OR Apache-2.0 OR MIT",
+  "source": "https://github.com/Lokathor/tinyvec",
+  "file": "tinyvec-1.6.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "tinyvec_macros",
+  "version": "0.1.1",
+  "licence": "MIT OR Apache-2.0 OR Zlib",
+  "source": "https://github.com/Soveu/tinyvec_macros",
+  "file": "tinyvec_macros-0.1.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "tokio",
+  "version": "1.36.0",
+  "licence": "MIT",
+  "source": "https://github.com/tokio-rs/tokio",
+  "file": "tokio-1.36.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "ttf-parser",
+  "version": "0.18.1",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/RazrFalcon/ttf-parser",
+  "file": "ttf-parser-0.18.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "ttf-parser",
+  "version": "0.19.2",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/RazrFalcon/ttf-parser",
+  "file": "ttf-parser-0.19.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "unicode-bidi-mirroring",
+  "version": "0.1.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/RazrFalcon/unicode-bidi-mirroring",
+  "file": "unicode-bidi-mirroring-0.1.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "unicode-bidi",
+  "version": "0.3.15",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/servo/unicode-bidi",
+  "file": "unicode-bidi-0.3.15.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "unicode-ccc",
+  "version": "0.1.2",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/RazrFalcon/unicode-ccc",
+  "file": "unicode-ccc-0.1.2.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "unicode-general-category",
+  "version": "0.6.0",
+  "licence": "Apache-2.0",
+  "source": "https://github.com/yeslogic/unicode-general-category",
+  "file": "unicode-general-category-0.6.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "unicode-script",
+  "version": "0.5.6",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/unicode-rs/unicode-script",
+  "file": "unicode-script-0.5.6.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "unicode-vo",
+  "version": "0.1.0",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/RazrFalcon/unicode-vo",
+  "file": "unicode-vo-0.1.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "usvg-parser",
+  "version": "0.34.0",
+  "licence": "MPL-2.0",
+  "source": "https://github.com/zimond/resvg/tree/3495d870",
+  "file": "usvg-parser-0.34.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "usvg-text-layout",
+  "version": "0.34.0",
+  "licence": "MPL-2.0",
+  "source": "https://github.com/zimond/resvg/tree/3495d870",
+  "file": "usvg-text-layout-0.34.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "usvg-tree",
+  "version": "0.34.0",
+  "licence": "MPL-2.0",
+  "source": "https://github.com/zimond/resvg/tree/3495d870",
+  "file": "usvg-tree-0.34.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "usvg",
+  "version": "0.34.1",
+  "licence": "MPL-2.0",
+  "source": "https://github.com/zimond/resvg/tree/3495d870",
+  "file": "usvg-0.34.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "utf8parse",
+  "version": "0.2.1",
+  "licence": "Apache-2.0 OR MIT",
+  "source": "https://github.com/alacritty/vte",
+  "file": "utf8parse-0.2.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "weezl",
+  "version": "0.1.8",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/image-rs/lzw",
+  "file": "weezl-0.1.8.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "windows-sys",
+  "version": "0.52.0",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/microsoft/windows-rs",
+  "file": "windows-sys-0.52.0.txt",
+  "targets": [
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc"
+  ]
+ },
+ {
+  "name": "windows-targets",
+  "version": "0.52.4",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/microsoft/windows-rs",
+  "file": "windows-targets-0.52.4.txt",
+  "targets": [
+   "x86_64-pc-windows-msvc",
+   "x86_64-pc-windows-msvc"
+  ]
+ },
+ {
+  "name": "windows_x86_64_msvc",
+  "version": "0.52.4",
+  "licence": "MIT OR Apache-2.0",
+  "source": "https://github.com/microsoft/windows-rs",
+  "file": "windows_x86_64_msvc-0.52.4.txt",
+  "targets": [
+   "x86_64-pc-windows-msvc"
+  ]
+ },
+ {
+  "name": "woff2",
+  "version": "0.3.0",
+  "licence": "Apache-2.0",
+  "source": "https://github.com/yisibl/woff2-rs/tree/fix-total-compressed-size",
+  "file": "woff2-0.3.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "wyz",
+  "version": "0.5.1",
+  "licence": "MIT",
+  "source": "https://github.com/myrrlyn/wyz",
+  "file": "wyz-0.5.1.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "xmlparser",
+  "version": "0.13.6",
+  "licence": "MIT/Apache-2.0",
+  "source": "https://github.com/RazrFalcon/xmlparser",
+  "file": "xmlparser-0.13.6.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ },
+ {
+  "name": "xmlwriter",
+  "version": "0.1.0",
+  "licence": "MIT",
+  "source": "https://github.com/RazrFalcon/xmlwriter",
+  "file": "xmlwriter-0.1.0.txt",
+  "targets": [
+   "aarch64-apple-darwin",
+   "x86_64-apple-darwin",
+   "x86_64-pc-windows-msvc",
+   "x86_64-unknown-linux-gnu",
+   "aarch64-unknown-linux-gnu"
+  ]
+ }
+]

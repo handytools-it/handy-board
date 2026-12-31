@@ -1,0 +1,22 @@
+{
+  "name": "handy-board-desktop",
+  "productName": "Handy Board",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Handy Board as an app with its own window",
+  "author": "Handy Board contributors",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "node build.mjs --dir-only && electron .",
+    "dist": "node build.mjs"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "tar": "^8.2.1"
+  }
+}

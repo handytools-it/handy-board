@@ -1,0 +1,134 @@
+Handy Board Own-Use Exception, version 1.0
+
+Copyright (C) 2026 Handy Tools and contributors
+
+This is an additional permission under section 7 of the GNU Affero
+General Public License, version 3 (the "AGPL"). The copyright holders
+of Handy Board give it to you on top of the AGPL. It only adds freedom:
+it forbids nothing that the AGPL allows, and where it does not apply,
+the AGPL applies unchanged.
+
+1. Words used here
+
+"Program" means Handy Board or a work based on it.
+
+"Your Installation" means one copy of the Program, changed or not, that
+you run on a computer you control. A copy that someone else runs for
+you is Your Installation only if they run it for you alone, under your
+direction, and you have its complete Corresponding Source.
+
+"Your Organisation" means you; the legal body you act for; every body
+that controls it, is controlled by it or is under common control with
+it (control means more than half of the votes, or the right to appoint
+most of the management); and the people of these bodies: those who
+work, volunteer or study there, and their members. A person who joins
+mainly to get the use of the board is not one of these people.
+
+"Board Service" means providing people outside Your Organisation with
+access to Your Installation for work independent of a genuine joint
+activity with Your Organisation. It makes no difference whether it is
+paid or free, offered alone or bundled with another service, or what it
+is called.
+
+To count as a joint activity, the participation of people from Your
+Organisation must contribute to that activity beyond providing,
+administering or supporting the board. Incidental participation does
+not exempt independently usable board access.
+
+These are not a Board Service:
+
+  - meetings, workshops, projects, lessons, consulting and the like,
+    paid or free, where access to the board serves that joint activity;
+  - preparation and follow-up by the people invited, including reading,
+    finishing and exporting the results, insofar as they relate to that
+    activity and not to unrelated work;
+  - use that you did not allow and that you stop once you learn of it.
+
+Software, such as an AI agent, does not count as somebody from Your
+Organisation taking part.
+
+"Browser Code" means Program code automatically delivered to a user's
+web browser to access Your Installation, including delivery through a
+cache or content delivery network. Incidental caching or temporary loss
+of connection does not exclude it. It does not include a copy supplied
+to operate an independent board or another installation.
+
+2. The permission
+
+While Your Installation provides no Board Service and meets clause 3:
+
+  (a) you need not make the source offer required by the first paragraph
+      of section 13 of the AGPL to users of Your Installation; and
+
+  (b) you may convey Browser Code to those users without meeting the
+      conditions of sections 4, 5 and 6 of the AGPL.
+
+This is an exception to those conditions themselves. It applies in
+spite of the words "Notwithstanding any other provision of this
+License" in section 13. All other AGPL terms, including section 10,
+remain applicable. Anyone who changes or runs Your Installation for you
+alone has the same permission for that work.
+
+3. The notice that must stay
+
+This permission applies only while Your Installation gives every user
+easy access to a notice identifying Handy Board as the original
+program, linking to its original source code, and stating that the
+original authors provide no warranty.
+
+4. What stays under the AGPL
+
+Conveying the Program in any other way, that is, giving someone else a
+copy (source code, installer, desktop app, container image, device),
+stays under the AGPL in full. Libraries and fonts by other authors keep
+their own licences.
+
+When the conditions of this permission are not met, the ordinary AGPL
+requirements apply to the whole of Your Installation, including section
+13 for a modified version. Earlier acts covered by this permission
+remain permitted. Eligibility for this permission resumes when its
+conditions are met again, but this does not cure violations committed
+while it was unavailable. Any terminated AGPL rights are reinstated
+only as provided in section 8 of the AGPL.
+
+5. Versions and passing it on
+
+This permission is granted for the term of copyright and is irrevocable
+while its conditions are met, subject to section 8 of the AGPL. It
+applies when you use the Program under version 3 of the AGPL. It does
+not automatically apply under a later AGPL version. A later exception
+applies to material only if its copyright holder has authorized it.
+
+This exception covers only material whose copyright holders have given
+it. Anyone who conveys a copy may remove this exception from that copy,
+as section 7 of the AGPL allows; that does not revoke permissions
+already given for other copies. If your copy, or a part of it that you
+received under the AGPL, does not carry this exception, the exception
+does not apply to your copy.
+
+6. Examples
+
+The examples show how clauses 1 and 2 are meant. The clauses decide.
+
+Covered: you may keep the source of your changes to yourself.
+
+  - A company adds its own sign-in to the Program and invites clients to
+    a planning workshop that its people run.
+  - A consultant runs paid workshops on a changed copy. The guests
+    prepare their notes the day before and finish them the day after.
+  - A school changes the Program and uses it in lessons with pupils and
+    invited speakers.
+  - A group of companies under common control shares one installation.
+  - A hosting company runs a changed copy for one client alone, and the
+    client has its complete Corresponding Source.
+
+Not covered: the AGPL applies as it stands.
+
+  - A company sells or gives away access to a changed copy, and the
+    clients use it for work of their own.
+  - An agency gives a client a permanent account, and the client also
+    uses it for matters the agency has no part in.
+  - A provider names an AI agent, or a person who looks in once a month,
+    as its "participant" on the clients' boards.
+  - Somebody gives another person a copy of the changed Program, an
+    installer or a container image.

@@ -1,0 +1,42 @@
+{
+  "handyboard_plugin": 1,
+  "id": "risk",
+  "name": { "pl": "Ryzyka", "en": "Risks" },
+  "version": "1.0.0",
+  "about": { "pl": "Karta ryzyka z szansą, skutkiem i osobą, która go pilnuje.", "en": "A risk card with likelihood, impact and the person who watches it." },
+  "author": "Handy Board",
+  "license": "AGPL-3.0-or-later",
+  "elements": [
+    {
+      "id": "card",
+      "name": { "pl": "Ryzyko", "en": "Risk" },
+      "icon": "⚠️",
+      "w": 280,
+      "h": 170,
+      "color": "white",
+      "title": { "pl": "Co może pójść źle?", "en": "What could go wrong?" },
+      "fields": [
+        { "id": "level", "label": { "pl": "Poziom", "en": "Level" }, "type": "select", "default": "medium", "options": [
+          { "id": "low", "label": { "pl": "Niskie", "en": "Low" }, "color": "green" },
+          { "id": "medium", "label": { "pl": "Średnie", "en": "Medium" }, "color": "yellow" },
+          { "id": "high", "label": { "pl": "Wysokie", "en": "High" }, "color": "red" }
+        ] },
+        { "id": "chance", "label": { "pl": "Szansa", "en": "Likelihood" }, "type": "number", "unit": "%", "min": 0, "max": 100, "default": 30 },
+        { "id": "owner", "label": { "pl": "Kto pilnuje", "en": "Who watches it" }, "type": "text" },
+        { "id": "plan", "label": { "pl": "Co zrobimy", "en": "What we will do" }, "type": "long" },
+        { "id": "closed", "label": { "pl": "Zamknięte", "en": "Closed" }, "type": "check" }
+      ],
+      "look": [
+        { "draw": "rect", "radius": 6, "fill": "$color", "stroke": "gray" },
+        { "draw": "rect", "w": 8, "radius": 4, "fill": { "by": "level", "else": "gray" } },
+        { "draw": "text", "x": 22, "y": 12, "w": "100%-34", "text": "{{text}}", "size": 17, "bold": true, "lines": 2, "strike": "closed" },
+        { "draw": "text", "x": 22, "w": "100%-34", "text": "{{plan}}", "size": 13, "lines": 3, "color": "gray" },
+        { "draw": "bar", "x": 22, "y": "100%-44", "w": "100%-90", "h": 8, "field": "chance", "fill": { "by": "level", "else": "gray" } },
+        { "draw": "text", "x": "100%-60", "y": "100%-50", "w": 48, "text": "{{chance}}", "size": 13, "bold": true, "align": "right" },
+        { "draw": "text", "when": "owner", "x": 22, "y": "100%-28", "w": "50%", "text": "@{{owner}}", "size": 13 },
+        { "draw": "text", "x": "50%", "y": "100%-28", "w": "50%-12", "text": "{{level}}", "size": 13, "align": "right", "color": "gray" }
+      ],
+      "buttons": [{ "id": "report", "label": { "pl": "Zgłoś do rejestru", "en": "Send to the register" } }]
+    }
+  ]
+}

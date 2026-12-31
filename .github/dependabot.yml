@@ -1,0 +1,7 @@
+version: 2
+updates:
+  - { package-ecosystem: npm, directory: /, schedule: { interval: monthly }, groups: { small: { update-types: [minor, patch] } } }
+  - { package-ecosystem: npm, directory: /desktop, schedule: { interval: monthly }, groups: { small: { update-types: [minor, patch] } } }
+  - { package-ecosystem: github-actions, directory: /, schedule: { interval: monthly }, groups: { actions: { patterns: ['*'] } } }
+  # a new major version of Node is a decision, not an update: the program is tested on the one in the Dockerfile
+  - { package-ecosystem: docker, directory: /, schedule: { interval: monthly }, ignore: [{ dependency-name: node, update-types: [version-update:semver-major] }] }

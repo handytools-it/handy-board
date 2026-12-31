@@ -1,0 +1,67 @@
+{
+  "name": "handy-board",
+  "version": "1.0.0",
+  "private": true,
+  "author": "Handy Tools <hello@handytools.it>",
+  "homepage": "https://handytools.it",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/handytools-it/handy-board.git"
+  },
+  "bugs": "https://github.com/handytools-it/handy-board/issues",
+  "type": "module",
+  "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@hono/node-server": "^2.2.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "gifuct-js": "^2.1.2",
+    "hono": "^5.0.5",
+    "lib0": "^0.2.121",
+    "lucide-react": "^1.96.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.4",
+    "y-protocols": "^1.0.7",
+    "yjs": "^13.6.33",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.4.0",
+    "axe-core": "^4.14.1",
+    "concurrently": "^10.1.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "description": "Self-hosted, open-source whiteboard built for people and AI agents (MCP, bring your own key).",
+  "license": "AGPL-3.0-or-later",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "concurrently -k \"tsx watch src/server/index.ts\" vite",
+    "lang": "node scripts/texts.mjs",
+    "build": "vite build && node scripts/squeeze.mjs dist/web && node scripts/build-server.mjs && node scripts/notices.mjs",
+    "build:try": "vite build --config vite.try.config.ts && node scripts/notices.mjs dist/try",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc -p .",
+    "format": "prettier --write --log-level warn \"{src,tests,scripts,examples}/**/*.{ts,tsx,mts,mjs,css}\" \"desktop/*.mjs\" \"deploy/*.cjs\" \"*.config.ts\" \"!tests/fixtures/**\" \"!src/shared/widths.ts\"",
+    "format:check": "prettier --check \"{src,tests,scripts,examples}/**/*.{ts,tsx,mts,mjs,css}\" \"desktop/*.mjs\" \"deploy/*.cjs\" \"*.config.ts\" \"!tests/fixtures/**\" \"!src/shared/widths.ts\"",
+    "test": "tsx --test tests/unit.test.ts tests/rooms.test.ts tests/accounts.test.ts tests/deploy.test.ts",
+    "test:e2e": "tsx tests/run.ts",
+    "test:random": "tsx tests/monkey.ts",
+    "test:perf": "node --no-warnings --expose-gc --import tsx tests/perf.ts",
+    "pack": "npm run build && node scripts/pack-app.mjs",
+    "test:safari": "tsx tests/webkit.ts"
+  }
+}

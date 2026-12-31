@@ -1,0 +1,8 @@
+# Used when the reverse proxy itself runs in Docker: joins its network. install.sh turns this on by itself.
+services:
+  board:
+    networks: [default, proxy]
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:?}
+    external: true

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+data/
+.env
+backups/
+*.log
+.DS_Store
+CLAUDE.local.md
+release
+
+desktop/node_modules
+desktop/stage
+.claude
+
+# Pictures made by the live checks
+release-shots/
