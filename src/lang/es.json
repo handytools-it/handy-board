@@ -1111,6 +1111,7 @@
   "You are no longer a co-host of this board. You can still edit it.": "Ya no codiriges este tablero. Puedes seguir editándolo.",
   "There is a cover here. Put it beside: under the cover it would be out of sight until it is revealed.": "Aquí hay una cubierta. Ponlo al lado: debajo no se vería hasta que se revele.",
   "Questions are added by somebody who leads the board. The rest is on the board.": "Las preguntas las añade alguien que dirige el tablero. El resto ya está en el tablero.",
+  "Only its author or the host can delete somebody else’s private note.": "La nota privada de otra persona solo puede borrarla su autor o quien dirige la sesión.",
   "comment|comments": "comentario|comentarios",
   "{1} with replies will go too. Undo brings everything back.": "{1} con respuestas también se irán. Deshacer devuelve todo.",
   "Delete together with the comments?": "¿Eliminar junto con los comentarios?",

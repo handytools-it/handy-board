@@ -49,6 +49,8 @@ export const SUITES = [
   'e2e-caught',
   'e2e-memory',
   'e2e-reach',
+  'guard',
+  'limits',
 ];
 
 /** What to run: everything, or the names given. A name that is not a test is an error, so a typing mistake does not look like a pass. */

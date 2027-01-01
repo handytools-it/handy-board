@@ -929,6 +929,7 @@ export function mountLocal(
   app.post('/api/local/lan', async (c) => {
     if (!owner(c)) return no(c);
     const b = await sent(c, false);
+    if (!owner(c)) return no(c);
     S.lanOn = !!b.on;
     if (!S.lanOn) {
       S.lanWas = null;
@@ -946,6 +947,7 @@ export function mountLocal(
   app.post('/api/local/tunnel', async (c) => {
     if (!owner(c)) return no(c);
     const b = await sent(c, false);
+    if (!owner(c)) return no(c);
     if (b.on) open(typeof b.tool === 'string' && b.tool ? b.tool : undefined);
     else {
       stopTunnel();
@@ -959,6 +961,7 @@ export function mountLocal(
   app.post('/api/local/auto', async (c) => {
     if (!owner(c)) return no(c);
     const b = await sent(c, false);
+    if (!owner(c)) return no(c);
     setSetting('local-auto', b.on === true ? '1' : '');
     return c.json(state());
   });
@@ -978,6 +981,7 @@ export function mountLocal(
   app.post('/api/local/own', async (c) => {
     if (!owner(c)) return no(c);
     const b = await sent(c, false);
+    if (!owner(c)) return no(c);
     const v = String(b.url ?? '')
       .trim()
       .replace(/\/+$/, '');
@@ -995,6 +999,7 @@ export function mountLocal(
     if (!owner(c)) return no(c);
     const b = await sent(c, false),
       exe = find(HEIR.cmd);
+    if (!owner(c)) return no(c);
     if (b.do === 'cancel') {
       await cancel(exe);
       return c.json(state());

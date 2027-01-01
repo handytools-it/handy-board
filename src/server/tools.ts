@@ -51,9 +51,10 @@ import { TEMPLATES } from '../shared/templates';
 import { visualBounds } from '../shared/svg';
 import { glance, room, type Room } from './rooms';
 import { createBoard, listBoards, mayAdd, spare } from './boards';
-import { callMe, heard, step, waitFor } from './talk';
+import { callMe, heard, OVER, step, waitFor } from './talk';
 import { hasLang, langL } from './langs';
 import { userRole } from './auth';
+import { asleep } from './awake';
 import { inSpace, spacesOf } from './spaces';
 import { docText, pngOf } from './render';
 import { one } from './db';
@@ -778,6 +779,8 @@ export function open(a: Actor, id: string, need: Level | 'comment' = 'read'): Ro
 /** Asked before anything is written: a batch from somebody who does not lead holds no new question, no change to what a question asks, no cover and no lock of the owner. */
 export function leadOps(a: Actor, r: Room, ops: Op[]) {
   if (!leading(a, r.id)) {
+    if (r.privateOps(ops, a.userId))
+      throw new ToolError('Private content belongs to its author until private writing ends.');
     const now = r.els();
     for (const o of ops) {
       if (
@@ -888,6 +891,13 @@ export interface Tool<S extends z.ZodObject<any> = any> {
 const tool = <S extends z.ZodObject<any>>(t: Tool<S>) => t as Tool;
 /** Runs a tool for an agent from outside. `picture` = the answer goes out as a bare picture, so a message from the person would be lost with it. */
 export async function perform(a: Actor, t: Tool, args: any, signal?: AbortSignal, picture = false): Promise<Out> {
+  if (a.tokenId) {
+    const token = one('SELECT user_id,level,board_id,expires FROM tokens WHERE id=?', a.tokenId);
+    if (!token || token.user_id !== a.userId || asleep(a.userId) || (token.expires && token.expires <= Date.now()))
+      throw new ToolError(OVER);
+    a = { ...a, level: token.level, boardId: token.board_id };
+    if (LV[a.level] < LV[t.level]) throw new ToolError('This connection is read-only.');
+  }
   const no = t.name === 'wait_for_message' ? null : step(a, t.name);
   if (no) throw new ToolError(no);
   const o = await t.run(a, args, signal);
@@ -1740,6 +1750,11 @@ export function shift(list: El[], at: { x: number; y: number }, z = 0): El[] {
       : {}),
   }));
 }
+/** Comments share the document and disk budget of every other addition. Deleting and closing stay possible on a full board. */
+export function commentRoom(r: Room, more: number) {
+  if (r.full() || r.full(more) || !spare(more)) throw new ToolError(FULL);
+  r.adds(more);
+}
 export function postComment(
   r: Room,
   by: { id: string; name: string; agent?: boolean },
@@ -1765,6 +1780,7 @@ export function postComment(
     while (e && pins.some((q) => Math.abs(q.x - p.x) < 24 && Math.abs(q.y - p.y) < 24)) p.x -= 36;
     t = { id: newId(), ...pinTo(p, e, get), msgs: [msg] };
   }
+  if (msg) commentRoom(r, Buffer.byteLength(JSON.stringify(t)));
   r.doc.transact(() => m.set(t!.id, t!), 'server');
   if (msg && !by.agent && called.fn) {
     const f = called.fn,

@@ -98,7 +98,7 @@ import {
   svgOf,
   textPath,
 } from './render';
-import { postComment, ToolError } from './tools';
+import { commentRoom, postComment, ToolError } from './tools';
 import { outline } from '../shared/outline';
 import { TEMPLATES } from '../shared/templates';
 import { installed } from './plugins';
@@ -205,7 +205,13 @@ export function mountApi(app: Hono) {
         email: `demo-${(newId() + newId()).toLowerCase()}${DEMO_MAIL}`,
         password: secretToken(24),
       },
-      { demo: true },
+      {
+        demo: true,
+        gate: () => {
+          if ((one('SELECT count(*) n FROM users WHERE email LIKE ?', '%' + DEMO_MAIL)?.n ?? 0) >= 300)
+            throw new Fail('demo_full', 429);
+        },
+      },
     );
     welcome(id, b.lang);
     startSession(c, id);
@@ -270,6 +276,8 @@ export function mountApi(app: Hono) {
         space: z.string().max(80).optional(),
       }),
     );
+    u = user(c);
+    demoRoom(u);
     // a big request without a board in it: a broken or interrupted file, not a wish for an empty board
     if (file && !b.els?.length) throw new Fail('bad_file');
     const space = into(u, b.space);
@@ -323,11 +331,12 @@ export function mountApi(app: Hono) {
     });
   });
   app.patch('/api/boards/:id', async (c) => {
-    const { id } = head(c);
+    let { id } = head(c);
     const b = await body(
       c,
       z.object({ title: z.string().trim().min(1).max(200).optional(), face: z.union([FACE, z.null()]).optional() }),
     );
+    ({ id } = head(c));
     const r = room(id);
     r.doc.transact(() => {
       const m = metaMap(r.doc);
@@ -352,7 +361,7 @@ export function mountApi(app: Hono) {
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/copy', async (c) => {
-    const { id, role } = need(c, 'view');
+    let { id, role } = need(c, 'view');
     const u = user(c);
     if (limited('copy:' + u.id, 30, 60e3)) throw new Fail('slow_down', 429);
     demoRoom(u);
@@ -362,7 +371,11 @@ export function mountApi(app: Hono) {
       c,
       z.object({ title: z.string().trim().min(1).max(200), space: z.string().max(80).optional() }),
     );
-    const nid = duplicateBoard(id, u.id, b.title, role, into(u, b.space));
+    ({ id, role } = need(c, 'view'));
+    const current = user(c);
+    demoRoom(current);
+    if (hosting(current, id)) throw new Fail('demo_look', 403);
+    const nid = duplicateBoard(id, current.id, b.title, role, into(current, b.space));
     if (!fits(nid)) {
       purge(nid);
       throw new Fail('files_full', 413);
@@ -441,8 +454,9 @@ export function mountApi(app: Hono) {
   const R = z.enum(['view', 'comment', 'edit']),
     RM = z.enum(['view', 'comment', 'edit', 'owner']);
   app.post('/api/boards/:id/links', async (c) => {
-    const { id } = need(c, 'owner');
+    let { id } = need(c, 'owner');
     const b = await body(c, z.object({ role: R, on: z.boolean() }));
+    ({ id } = need(c, 'owner'));
     if (b.on)
       run('INSERT OR IGNORE INTO links(id,board_id,role,token) VALUES(?,?,?,?)', newId(), id, b.role, secretToken(18));
     else {
@@ -453,7 +467,7 @@ export function mountApi(app: Hono) {
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/members', async (c) => {
-    const { id, w } = need(c, 'owner');
+    let { id, w } = need(c, 'owner');
     /* a co-host without an account does not search among the accounts of this server */ if (!w.user)
       throw new Fail('login', 401);
     if (isDemo(w.user)) throw new Fail('demo_link', 403);
@@ -463,6 +477,9 @@ export function mountApi(app: Hono) {
         .object({ email: Email.optional(), id: z.string().max(80).optional(), role: RM, host: z.boolean().optional() })
         .refine((x) => !!x.email !== !!x.id && !(x.host && x.role !== 'edit')),
     );
+    ({ id, w } = need(c, 'owner'));
+    if (!w.user) throw new Fail('login', 401);
+    if (isDemo(w.user)) throw new Fail('demo_link', 403);
     /* co-hosting is given or taken in the same step, so nobody is on the board with half of it */ const co = () => {
       if (b.host === undefined) return;
       if (b.host && !banned(id, u!.id)) {
@@ -512,8 +529,9 @@ export function mountApi(app: Hono) {
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/out', async (c) => {
-    const { id, w } = need(c, 'owner');
+    let { id, w } = need(c, 'owner');
     const b = await body(c, z.object({ id: z.string().min(1).max(80) }));
+    ({ id, w } = need(c, 'owner'));
     if (b.id === w.id) throw new Fail('self');
     if (rankOn(b.id, id) === 4) throw new Fail('manages');
     if (isHost(id, b.id)) throw new Fail('is_host');
@@ -523,8 +541,9 @@ export function mountApi(app: Hono) {
   });
   // a co-host runs the board like its owner: for somebody who has been let in already, with or without an account
   app.post('/api/boards/:id/host', async (c) => {
-    const { id } = need(c, 'owner');
+    let { id } = need(c, 'owner');
     const b = await body(c, z.object({ id: z.string().min(1).max(80), on: z.boolean() }));
+    ({ id } = need(c, 'owner'));
     if (rankOn(b.id, id) === 4) throw new Fail('manages');
     if (b.on) {
       const name = nameHere(id, b.id);
@@ -537,28 +556,34 @@ export function mountApi(app: Hono) {
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/back', async (c) => {
-    const { id } = need(c, 'owner');
+    let { id } = need(c, 'owner');
     const b = await body(c, z.object({ id: z.string().min(1).max(80) }));
+    ({ id } = need(c, 'owner'));
     letBack(id, b.id);
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/admit', async (c) => {
-    const { id } = need(c, 'owner');
+    let { id } = need(c, 'owner');
     const b = await body(c, z.object({ id: z.string().min(1).max(80) }));
+    ({ id } = need(c, 'owner'));
     admit(id, b.id);
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/door', async (c) => {
-    const { id } = need(c, 'owner');
+    let { id } = need(c, 'owner');
     const b = await body(c, z.object({ on: z.boolean() }));
+    ({ id } = need(c, 'owner'));
     setDoor(id, b.on);
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/pass', async (c) => {
-    const { id, w } = need(c, 'owner');
+    let { id, w } = need(c, 'owner');
     const b = await body(c, z.object({ password: z.string().trim().min(4).max(100).nullable() }));
+    ({ id, w } = need(c, 'owner'));
     if (b.password && limited('setpass:' + w.id, 30, 600e3)) throw new Fail('slow_down', 429);
-    setPass(id, b.password ? await hashPass(b.password) : null);
+    const hash = b.password ? await hashPass(b.password) : null;
+    need(c, 'owner');
+    setPass(id, hash);
     return c.json({ ok: true });
   });
   // the page of somebody who waits asks this every few seconds
@@ -585,13 +610,16 @@ export function mountApi(app: Hono) {
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/owner', async (c) => {
-    const { id, w } = chief(c);
+    let { id, w } = chief(c);
     if (isDemo(w.user)) throw new Fail('demo_link', 403);
     if (spaceOf(id)) throw new Fail('space_board');
     /* a board of a space has no person as its owner: there is "manage" instead */ const b = await body(
       c,
       z.object({ id: z.string().max(80) }),
     );
+    ({ id, w } = chief(c));
+    if (isDemo(w.user)) throw new Fail('demo_link', 403);
+    if (spaceOf(id)) throw new Fail('space_board');
     if (!one('SELECT 1 FROM members WHERE board_id=? AND user_id=?', id, b.id)) throw new Fail('not_member');
     run('UPDATE boards SET owner_id=? WHERE id=?', b.id, id);
     run('DELETE FROM members WHERE board_id=? AND user_id=?', id, b.id);
@@ -643,6 +671,11 @@ export function mountApi(app: Hono) {
       forgive(mine);
       forgive(whole);
     }
+    if (!boardExists(id) || !one('SELECT 1 FROM links WHERE id=? AND board_id=? AND token=?', l.id, id, b.key))
+      throw new Fail('bad_link', 403);
+    if (resting(id)) throw new Fail('demo_rest', 403);
+    if (passOf(id) !== h && !knownHere(c, id)) throw new Fail('link_pass', 403);
+    if (packed(id, who(c, id)?.id ?? '')) throw new Fail('demo_people', 403);
     const r = enterGuest(c, id, l.id, b.name);
     if (r === 'out') throw new Fail('shown_out', 403);
     return c.json({ ok: true, wait: r === 'wait' });
@@ -650,10 +683,11 @@ export function mountApi(app: Hono) {
 
   // files
   app.post('/api/boards/:id/files', async (c) => {
-    const { id, w } = need(c, 'edit');
+    let { id, w } = need(c, 'edit');
     const most = isDemo(w.user) ? Math.min(env.maxUpload, 5 * 1024 * 1024) : env.maxUpload;
     if (+(c.req.header('content-length') ?? 0) > most) throw new Fail('too_big', 413);
     const b = Buffer.from(await c.req.arrayBuffer());
+    ({ id, w } = need(c, 'edit'));
     if (b.length > most) throw new Fail('too_big', 413);
     if (!fits(id, b.length)) throw new Fail('files_full', 413);
     const src = saveFile(b, id, (s) => adds(s, w.id));
@@ -662,8 +696,9 @@ export function mountApi(app: Hono) {
   });
   // A link card asks once for the title and a picture of its page. Only public web addresses are fetched, see preview.ts
   app.post('/api/boards/:id/link', async (c) => {
-    const { id, w } = need(c, 'edit');
+    let { id, w } = need(c, 'edit');
     const b = await body(c, z.object({ url: z.string().max(2000) }));
+    ({ id, w } = need(c, 'edit'));
     if (!webUrl(b.url)) throw new Fail('bad_link');
     if (limited('link:' + ip(c), 40, 60e3)) throw new Fail('slow_down', 429);
     // on a board of a demo visitor the card stays plain: pictures of strangers' pages should not land on this server
@@ -672,6 +707,7 @@ export function mountApi(app: Hono) {
     )
       return c.json({ title: null, desc: null, src: null });
     const p = await linkPreview(b.url);
+    need(c, 'edit');
     const src = p.image && fits(id, p.image.length) ? saveFile(p.image, id, (s) => adds(s, w.id)) : null;
     return c.json({ title: p.title ?? null, desc: p.desc ?? null, src: src && !src.endsWith('.pdf') ? src : null });
   });
@@ -685,6 +721,7 @@ export function mountApi(app: Hono) {
     if (!f?.endsWith('.pdf') || !existsSync(f) || !(Number.isInteger(n) && n > 0 && n < 5000))
       throw new Fail('gone', 404);
     const b = Buffer.from(await c.req.arrayBuffer());
+    leaves(need(c, 'edit'), c.req.param('file'));
     if (b.length > 8e6 || b.subarray(0, 3).toString('hex') !== 'ffd8ff' || tooManyPixels(b))
       throw new Fail('file_type');
     const p = f.replace(/\.pdf$/, `.p${n}.jpg`);
@@ -702,6 +739,7 @@ export function mountApi(app: Hono) {
     const f = filePath(`/f/${id}/${c.req.param('file')}`);
     if (!f || /\.(gif|pdf)$|\.s\.\w+$/.test(f) || !existsSync(f)) throw new Fail('gone', 404);
     const b = Buffer.from(await c.req.arrayBuffer());
+    leaves(need(c, 'edit'), c.req.param('file'));
     const jpg = f.endsWith('.jpg'),
       d = pixels(b);
     if (
@@ -726,6 +764,7 @@ export function mountApi(app: Hono) {
     if (!f || !existsSync(f.replace(/\.txt\.json$/, '.pdf'))) throw new Fail('gone', 404);
     if (+(c.req.header('content-length') ?? 0) > 12e6) throw new Fail('too_big', 413);
     const b = await body(c, z.object({ pages: z.array(z.string().max(200000)).max(5000) }));
+    leaves(need(c, 'edit'), c.req.param('file'));
     if (!existsSync(f)) {
       const t = JSON.stringify(b.pages);
       if (!fits(id, Buffer.byteLength(t))) throw new Fail('files_full', 413);
@@ -735,8 +774,9 @@ export function mountApi(app: Hono) {
   });
   // Pasting from another board brings the files along, if the person may see that board
   app.post('/api/boards/:id/files/copy', async (c) => {
-    const { id, w } = need(c, 'edit');
+    let { id, w } = need(c, 'edit');
     const b = await body(c, z.object({ src: z.string().max(200) }));
+    ({ id, w } = need(c, 'edit'));
     const from = b.src.split('/')[2] ?? '';
     const f = roleOf(who(c, from), from) && filePath(b.src);
     if (!f || !existsSync(f)) throw new Fail('gone', 404);
@@ -762,7 +802,7 @@ export function mountApi(app: Hono) {
 
   // comments: written by the server, so people with a "comment" link never get write access to the board itself
   app.post('/api/boards/:id/comments', async (c) => {
-    const { id, w, role } = need(c, 'comment');
+    let { id, w, role } = need(c, 'comment');
     if (limited('com:' + w.id, 60, 60e3)) throw new Fail('slow_down', 429);
     const b = await body(
       c,
@@ -775,11 +815,12 @@ export function mountApi(app: Hono) {
         resolve: z.boolean().optional(),
       }),
     );
+    ({ id, w, role } = need(c, 'comment'));
     return c.json({ id: postComment(room(id), w, b, roleRank[role] >= roleRank.edit).id });
   });
   // moving a comment: whoever wrote it, or anyone who may edit. On an element it belongs to the element, elsewhere it is a thread of its own
   app.patch('/api/boards/:id/comments/:tid', async (c) => {
-    const { id, w, role } = need(c, 'comment');
+    let { id, w, role } = need(c, 'comment');
     if (limited('com:' + w.id, 60, 60e3)) throw new Fail('slow_down', 429);
     const b = await body(
       c,
@@ -789,6 +830,7 @@ export function mountApi(app: Hono) {
         el: z.string().max(80).optional(),
       }),
     );
+    ({ id, w, role } = need(c, 'comment'));
     const r = room(id);
     const t = readThread(r.doc, c.req.param('tid'));
     if (!t) throw new Fail('gone', 404);
@@ -817,9 +859,12 @@ export function mountApi(app: Hono) {
     return { r, t, m, mine: m.uid === w.id && !m.agent, owner: role === 'owner' };
   };
   app.patch('/api/boards/:id/comments/:tid/:mid', async (c) => {
-    const { r, t, m, mine } = own(c);
+    let { r, t, m, mine } = own(c);
     if (!mine) throw new Fail('role', 403);
     const b = await body(c, z.object({ text: z.string().trim().min(1).max(4000) }));
+    ({ r, t, m, mine } = own(c));
+    if (!mine) throw new Fail('role', 403);
+    if (Buffer.byteLength(b.text) > Buffer.byteLength(m.text)) commentRoom(r, Buffer.byteLength(b.text));
     r.doc.transact(
       () =>
         threadsMap(r.doc).set(t.id, {
@@ -857,7 +902,7 @@ export function mountApi(app: Hono) {
       v,
     );
   app.post('/api/boards/:id/vote/start', async (c) => {
-    const { id, w } = head(c);
+    let { id, w } = head(c);
     if (limited('vote:' + w.id, 120, 60e3)) throw new Fail('slow_down', 429);
     const b = await body(
       c,
@@ -870,6 +915,7 @@ export function mountApi(app: Hono) {
         frame: z.string().optional(),
       }),
     );
+    ({ id, w } = head(c));
     const r = room(id);
     const els = r.els();
     const only = b.only?.filter((x) => els.has(x));
@@ -911,8 +957,9 @@ export function mountApi(app: Hono) {
     );
   });
   app.post('/api/boards/:id/vote', async (c) => {
-    const { id, w } = need(c, 'comment');
+    let { id, w } = need(c, 'comment');
     const b = await body(c, z.object({ el: z.string(), n: z.number().int().min(0).max(50) }));
+    ({ id, w } = need(c, 'comment'));
     const r = room(id);
     const v = r.meta().vote;
     // the same rules as in the browser (shared/vote.ts): not what is covered or lies under a cover, not outside the frame of the step, and votes on what is gone are free again
@@ -939,12 +986,13 @@ export function mountApi(app: Hono) {
   });
   // reactions on notes: written by the server for the same reason as comments
   app.post('/api/boards/:id/react', async (c) => {
-    const { id, w } = need(c, 'comment');
+    let { id, w } = need(c, 'comment');
     if (limited('rx:' + w.id, 120, 60e3)) throw new Fail('slow_down', 429);
     const b = await body(
       c,
       z.object({ el: z.string(), r: z.enum(NOTE_REACTIONS as [string, ...string[]]), on: z.boolean() }),
     );
+    ({ id, w } = need(c, 'comment'));
     const r = room(id);
     const v = r.view(false);
     const e = v.els.get(b.el);
@@ -957,9 +1005,10 @@ export function mountApi(app: Hono) {
   });
   // raised hands: everyone on the board may raise and lower their own, who leads may lower any (`who`, or '*' for all)
   app.post('/api/boards/:id/hand', async (c) => {
-    const { id, w, role } = need(c, 'view');
+    let { id, w, role } = need(c, 'view');
     if (limited('hand:' + w.id, 60, 60e3)) throw new Fail('slow_down', 429);
     const b = await body(c, z.object({ up: z.boolean(), who: z.string().max(80).optional() }));
+    ({ id, w, role } = need(c, 'view'));
     const own = !b.who || b.who === w.id;
     if (!own && (b.up || !leads(role)))
       throw new Fail(!b.up && roleRank[role] >= roleRank.edit ? 'leads' : 'role', 403);
@@ -996,7 +1045,7 @@ export function mountApi(app: Hono) {
   // questions: answers and the right options stay on the server until the result is shown, and nobody learns who answered what (ask.ts)
   const asks = (c: Context, r: Role, per = 60) => {
     const x = r === 'owner' ? head(c) : need(c, r);
-    if (limited(`ask:${x.id}:${x.w.id}`, per, 60e3)) throw new Fail('slow_down', 429);
+    if (per && limited(`ask:${x.id}:${x.w.id}`, per, 60e3)) throw new Fail('slow_down', 429);
     return { ...x, el: c.req.param('el') ?? '', r: room(x.id) };
   };
   app.get('/api/boards/:id/ask', (c) => {
@@ -1008,12 +1057,13 @@ export function mountApi(app: Hono) {
     return c.json(marksFor(r, el, w.id, role));
   });
   app.post('/api/boards/:id/ask/:el/right', async (c) => {
-    const { r, el, w, role } = asks(c, 'owner');
+    let { r, el, w, role } = asks(c, 'owner');
     const b = await body(c, z.object({ right: z.array(z.string().max(500)).max(ASK_MAX_OPTS) }));
+    ({ r, el, w, role } = asks(c, 'owner', 0));
     return c.json({ right: setMarks(r, el, b.right, w.id, role) });
   });
   app.post('/api/boards/:id/ask/marks', async (c) => {
-    const { id, w, role } = asks(c, 'owner');
+    let { id, w, role } = asks(c, 'owner');
     const b = await body(
       c,
       z.object({
@@ -1021,6 +1071,7 @@ export function mountApi(app: Hono) {
         pairs: z.array(z.tuple([z.string().max(80), z.string().max(80)])).max(2000),
       }),
     );
+    ({ id, w, role } = asks(c, 'owner', 0));
     const from = b.from ?? id;
     const there = from === id ? role : roleOf(who(c, from), from);
     if (!there || roleRank[there] < roleRank.edit) throw new Fail('role', 403);
@@ -1048,17 +1099,19 @@ export function mountApi(app: Hono) {
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/ask/:el/again', async (c) => {
-    const { r, el, w, role } = asks(c, 'owner');
+    let { r, el, w, role } = asks(c, 'owner');
     const b = await body(c, z.object({ open: z.boolean().optional() }));
+    ({ r, el, w, role } = asks(c, 'owner', 0));
     againAsk(r, el, w.id, role, b.open !== false);
     return c.json({ ok: true });
   });
   app.post('/api/boards/:id/ask/:el/answer', async (c) => {
-    const { r, el, w } = asks(c, 'comment', 90);
+    let { r, el, w } = asks(c, 'comment', 90);
     const b = await body(
       c,
       z.object({ value: z.union([z.number().int().min(0).max(8), z.array(z.string().max(200)).max(3)]) }),
     );
+    ({ r, el, w } = asks(c, 'comment', 0));
     return c.json({ mine: answerAsk(r, el, w.id, b.value) });
   });
 
@@ -1070,8 +1123,9 @@ export function mountApi(app: Hono) {
     );
   });
   app.post('/api/boards/:id/history', async (c) => {
-    const { id, w } = need(c, 'edit');
+    let { id, w } = need(c, 'edit');
     const b = await body(c, z.object({ label: z.string().trim().max(120).optional() }));
+    ({ id, w } = need(c, 'edit'));
     if (limited('snap:' + id, 10, 60e3)) throw new Fail('slow_down', 429);
     if (one('SELECT count(*) n FROM snapshots WHERE board_id=? AND auto=0', id)!.n >= 200)
       throw new Fail('history_full');

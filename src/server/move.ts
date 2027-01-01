@@ -45,7 +45,10 @@ export function mountMove(app: Hono) {
     if (limited('move:' + g.hash, 20, 60e3)) return c.json({ error: 'slow_down' }, 429);
     const b = await sent(c, false),
       keep = b.keep && typeof b.keep === 'object' ? JSON.stringify(b.keep) : '';
-    const url = issue(id, g.hash, keep.length > 20000 ? '' : keep);
+    if (!here(c)) return c.json({ error: 'gone' }, 409);
+    const current = guestRow(c, id);
+    if (!current || banned(id, current.guest_id, current.as_user)) return c.json({ error: 'no_access' }, 403);
+    const url = issue(id, current.hash, keep.length > 20000 ? '' : keep);
     return url ? c.json({ url }) : c.json({ error: 'slow_down' }, 429);
   });
   /** Used at the new address. The old session stays: another tab may still need it. */

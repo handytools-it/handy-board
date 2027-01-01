@@ -118,7 +118,7 @@ function serverFor(a: Actor) {
 export function actorOf(token: string | undefined): (Actor & { tokenId: string }) | null {
   if (!token) return null;
   const t = one('SELECT t.*,u.name uname FROM tokens t JOIN users u ON u.id=t.user_id WHERE t.hash=?', sha(token));
-  if (!t || (t.expires && t.expires < Date.now()) || asleep(t.user_id)) return null;
+  if (!t || (t.expires && t.expires <= Date.now()) || asleep(t.user_id)) return null;
   if (!t.used || Date.now() - t.used > 60e3) run('UPDATE tokens SET used=? WHERE id=?', Date.now(), t.id);
   return {
     userId: t.user_id,
@@ -195,9 +195,9 @@ export function mountMcp(app: Hono) {
   app.all('/mcp', async (c) => {
     if (c.req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(new Headers()) });
     const tok = c.req.header('authorization')?.match(/^Bearer (.+)$/i)?.[1];
-    const a = actorOf(tok);
-    if (!a)
-      return new Response(
+    let a = actorOf(tok);
+    const invalid = () =>
+      new Response(
         JSON.stringify({ error: 'invalid_token', error_description: 'Connect with OAuth or send an access token.' }),
         {
           status: 401,
@@ -209,6 +209,7 @@ export function mountMcp(app: Hono) {
           ),
         },
       );
+    if (!a) return invalid();
     if (limited('mcp:' + a.tokenId, 300, 60e3)) return c.json({ error: 'slow_down' }, 429);
     // a program that gives up on a call says so in a request of its own
     if (c.req.method === 'POST' && +(c.req.header('content-length') ?? 1e9) < 2000) {
@@ -216,6 +217,8 @@ export function mountMcp(app: Hono) {
         .clone()
         .json()
         .catch(() => null);
+      a = actorOf(tok);
+      if (!a) return invalid();
       if (m?.method === 'notifications/cancelled') giveUp(a.tokenId, m.params?.requestId);
     }
     const r = await handler.fetch(c.req.raw, {
@@ -378,9 +381,11 @@ export function mountMcp(app: Hono) {
     return p?.near ? c.json({ url: null, client: p.name }) : c.json({ error: 'expired' }, 404);
   });
   app.post('/api/oauth/decide', async (c) => {
-    const w = who(c);
+    let w = who(c);
     if (!w?.user) return c.json({ error: 'login' }, 401);
     const b = await sent(c);
+    w = who(c);
+    if (!w?.user) return c.json({ error: 'login' }, 401);
     const p = pending.get(b.req);
     if (!p) return c.json({ error: 'expired' }, 404);
     const u = new URL(p.redirect);
@@ -519,9 +524,11 @@ export function mountMcp(app: Hono) {
     );
   }); // the name of a board is told only while the person may still open it
   app.post('/api/tokens', async (c) => {
-    const w = who(c);
+    let w = who(c);
     if (!w?.user) return c.json({ error: 'login' }, 401);
     const b = await sent(c);
+    w = who(c);
+    if (!w?.user) return c.json({ error: 'login' }, 401);
     const t = 'kbb_' + secretToken(30);
     const name =
       String(b.name || 'Agent')

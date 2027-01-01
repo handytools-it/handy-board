@@ -1212,7 +1212,16 @@ export class Engine {
   }
   remove(ids = [...this.sel]) {
     if (this.blocked(ids)) return;
-    const s = new Set(ids.filter((i) => !this.fixed(this.els.get(i))));
+    // the server puts such a note back, so it is not taken away here either
+    const hers = (i: string) => !this.leads() && !!this.els.get(i) && this.masked(this.els.get(i)!);
+    if (ids.some(hers))
+      this.toast(
+        L(
+          'Cudzą prywatną karteczkę może usunąć tylko jej autor albo prowadzący.',
+          'Only its author or the host can delete somebody else’s private note.',
+        ),
+      );
+    const s = new Set(ids.filter((i) => !this.fixed(this.els.get(i)) && !hers(i)));
     for (const e of this.all)
       if (e.t === 'line' && !this.kept(e) && ((e.from?.id && s.has(e.from.id)) || (e.to?.id && s.has(e.to.id))))
         s.add(e.id);

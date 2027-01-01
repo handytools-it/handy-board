@@ -2,6 +2,15 @@
 
 What is new for people who run or use the board. The newest version is on top. Before an update make a backup: `./deploy/backup.sh`.
 
+## 1.0.1 (1 January 2027)
+
+Fixes after a security review of the public version. **If you run your own server, update it.** Nothing changes in how you use the board.
+
+- **Rights:** a person who may edit could, with a specially made program, get a change accepted with the rights of the person who leads. That is closed. A right taken away while a request is under way now counts at once.
+- **Private writing:** only the author and the person who leads can change or delete a private note; others are told why they cannot.
+- **Limits:** comments count towards the size of a board, and the limits of the demo hold when many requests come at the same moment. Reading a `.zip` with boards has limits too, so a damaged file cannot fill the memory.
+- **One server for one data folder:** a second one started by mistake on the same folder stops with a clear message instead of writing over the first.
+
 ## 1.0.0 (31 December 2026)
 
 The first public version; the ones before it were private. It holds:

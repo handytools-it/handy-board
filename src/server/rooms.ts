@@ -9,7 +9,7 @@ import * as enc from 'lib0/encoding';
 import * as dec from 'lib0/decoding';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { one, all, run, tx } from './db';
-import { type Change, type El, type Meta, type Role, type Thread, newId, roleRank } from '../shared/types';
+import { type Change, type El, type Meta, type Op, type Role, type Thread, newId, roleRank } from '../shared/types';
 import { tidyAsk } from './ask';
 import { moveNews } from './move';
 import { ASK_FREE, ASK_HELD, ASK_SERVER, bare } from '../shared/ask';
@@ -53,6 +53,7 @@ interface Conn {
   n: number;
   bytes: number;
   asks: number;
+  repairing: boolean;
   /** may show movement, and when that was last looked up */ can: boolean;
   canAt: number;
   /** leads the meeting: owns or manages the board, or is a co-host. Looked up with every change this person sends */ lead: boolean;
@@ -138,6 +139,46 @@ function plain(d: Y.Doc) {
     });
   if (fix.length) d.transact(() => fix.forEach((f) => f()), 'load');
 }
+/** No update may leave work for a later sender's transaction. Clear it before observers and encoders run, including when decoding fails. */
+function receive(d: Y.Doc, u: Uint8Array, origin: unknown = 'load'): boolean {
+  let pending = false;
+  d.transact(() => {
+    try {
+      Y.applyUpdate(d, u, origin);
+    } finally {
+      pending = !!(d.store.pendingStructs || d.store.pendingDs);
+      d.store.pendingStructs = null;
+      d.store.pendingDs = null;
+    }
+  }, origin);
+  return pending;
+}
+/** Private cards may still be arranged and styled in the ordinary interface. Everything else, including new plugin fields, belongs to their author. */
+const PRIVATE_FREE = new Set([
+  'x',
+  'y',
+  'w',
+  'h',
+  'r',
+  'z',
+  'ord',
+  'color',
+  'stroke',
+  'sw',
+  'dash',
+  'fs',
+  'font',
+  'bold',
+  'italic',
+  'align',
+  'valign',
+  'tc',
+  'aw',
+  'kind',
+  'mh',
+  'g',
+  'lock',
+]);
 /** The fields that say where an element lies and whether it covers anything. */
 const PLACE: ReadonlySet<string> = new Set(['t', 'x', 'y', 'w', 'h', 'r', 'z', 'from', 'to', 'way', 'hid']);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -186,6 +227,31 @@ export class Room {
   leadHas(id: string): boolean {
     return this.kept.has(id) || this.under().has(id);
   }
+  private privateId?: string;
+  private authors = new Map<string, string>();
+  /** Kept after deletion as well, so undo cannot change the author of a private entry. */
+  private privates = new Map<string, Record<string, unknown>>();
+  private privateOf(id: string) {
+    const e = this.privates.get(id);
+    return this.privateId && e?.pv === this.privateId ? e : undefined;
+  }
+  /** Shared by tools, REST and decisions about undo. */
+  privateOps(ops: Op[], who: string): boolean {
+    return ops.some((o) => {
+      const id = o.op === 'add' ? o.el.id : o.id;
+      const e = this.privateOf(id);
+      const p = o.op === 'add' ? o.el : o.op === 'update' ? o.patch : undefined;
+      if (e && e.uid !== who && (o.op !== 'update' || Object.keys(o.patch).some((k) => !PRIVATE_FREE.has(k))))
+        return true;
+      return (
+        !!p &&
+        !!this.privateId &&
+        p.pv === this.privateId &&
+        (p.uid ?? e?.uid) !== who &&
+        this.authors.get(id) !== (p.uid ?? e?.uid)
+      );
+    });
+  }
   /** Reactions carry names, so only the server writes them. Remembered after a deletion too, for the same reason. */
   private rxs = new Map<string, unknown>();
   constructor(public id: string) {
@@ -205,8 +271,9 @@ export class Room {
     this.most = this.demo
       ? Math.min(env.maxBoard, 4 * 1024 * 1024)
       : Math.max(env.maxBoard, Math.min(this.size * 1.25, 45 * 1024 * 1024));
+    let discarded = false;
     if (b.doc) {
-      Y.applyUpdate(this.doc, new Uint8Array(b.doc), 'load');
+      discarded = receive(this.doc, new Uint8Array(b.doc));
       plain(this.doc);
     }
     if (metaMap(this.doc).get('title') !== b.title) metaMap(this.doc).set('title', b.title);
@@ -215,7 +282,10 @@ export class Room {
       Date.now() - b.updated > 86400e3,
     );
     tidyAsk(id, this.els());
+    this.privateId = this.meta().priv?.id;
     for (const e of this.els().values()) {
+      if (e.uid) this.authors.set(e.id, e.uid);
+      if (e.pv) this.privates.set(e.id, (elsMap(this.doc).get(e.id) as Y.Map<unknown>).toJSON());
       if (e.t === 'ask') this.asks.set(e.id, e);
       if (e.hid) this.hids.set(e.id, e.t);
       if (e.lock === 'owner') this.owned.add(e.id);
@@ -256,7 +326,13 @@ export class Room {
         back: [string, Record<string, unknown>][] = [];
       for (const k of ids) {
         const raw = m.get(k),
-          keep = this.kept.get(k) ?? (low ? this.shut.get(k) : undefined);
+          keep = this.kept.get(k) ?? (low ? this.shut.get(k) : undefined),
+          secret = this.privateOf(k),
+          foreign = low && secret && secret.uid !== tr.origin.who;
+        if (foreign && !(raw instanceof Y.Map)) {
+          back.push([k, secret]);
+          continue;
+        }
         if (low && keep) {
           if (raw instanceof Y.Map) {
             const now = raw.toJSON() as Record<string, unknown>,
@@ -276,6 +352,28 @@ export class Room {
         if (!(raw instanceof Y.Map)) continue;
         const p: Record<string, unknown> = {},
           odd = new Set<string>();
+        if (low) {
+          // who wrote an element stays as it was; on a new one it is whoever sends it, when the note is private. An ordinary note may come back signed by somebody else: an undo after the server started again
+          if (born.has(k) && !this.authors.has(k)) {
+            if (this.privateId && raw.get('pv') === this.privateId && raw.get('uid') !== tr.origin.who)
+              p.uid = tr.origin.who;
+          } else if (raw.get('uid') !== this.authors.get(k) && raw.get('uid') !== tr.origin.who)
+            p.uid = this.authors.get(k) ?? null;
+          if (foreign) {
+            const now = raw.toJSON();
+            for (const f of new Set([...Object.keys(secret), ...Object.keys(now)]))
+              if (f !== 'id' && !PRIVATE_FREE.has(f) && (nested(raw.get(f), f) || !same(now[f], secret[f])))
+                p[f] = secret[f] ?? null;
+          } else if (secret && raw.get('uid') !== secret.uid) p.uid = secret.uid;
+          if (
+            !secret &&
+            p.uid !== tr.origin.who &&
+            this.privateId &&
+            raw.get('pv') === this.privateId &&
+            raw.get('uid') !== tr.origin.who
+          )
+            p.pv = null;
+        }
         if (web) {
           raw.forEach((v, f) => {
             if (nested(v, f)) {
@@ -334,6 +432,12 @@ export class Room {
           }
         }
         if (Object.keys(p).length) fix.push([k, p]);
+        else {
+          if (raw.get('uid')) this.authors.set(k, raw.get('uid'));
+          else this.authors.delete(k);
+          if (raw.get('pv')) this.privates.set(k, raw.toJSON());
+          else this.privates.delete(k);
+        }
       }
       if (fix.length || drop.length || back.length)
         this.doc.transact(() => {
@@ -359,7 +463,10 @@ export class Room {
           (!same(now, was) && (low || (!ours && (k === 'hands' || (k === 'vote' && (was?.on || now?.on))))))
         )
           back.push(k);
-        else kept[k] = now;
+        else {
+          kept[k] = now;
+          if (k === 'priv') this.privateId = this.meta().priv?.id;
+        }
       }
       if (back.length)
         this.doc.transact(() => {
@@ -371,7 +478,7 @@ export class Room {
     // Comments are written by the server alone: a browser sends them to an address, and the name comes from who is signed in.
     this.hold(threadsMap(this.doc), () => false);
     // Changes of agents are made by the server as well. A browser accepts or rejects one that waits, takes back one that was applied, and clears old ones away
-    this.hold(changesMap(this.doc), (now, was, o) => this.decided(now, was, follows(o)));
+    this.hold(changesMap(this.doc), (now, was, o) => this.decided(now, was, follows(o), (o as Conn)?.who));
     metaMap(this.doc).observe((ev, tr) => {
       if (ev.keysChanged.has('priv'))
         this.journal.touch(
@@ -396,6 +503,7 @@ export class Room {
       }
       this.send(wrap(u), origin?.ws ? origin : null);
     });
+    if (discarded) this.changed();
     // every tab repeats what it says about itself four times a minute, to show it is still there. Only real changes are passed on to everybody: two hundred people repeating themselves to two hundred would be most of the traffic of a quiet board
     this.aware.on('change', ({ added, updated, removed }: any) => {
       for (const i of [...added, ...updated, ...removed]) this.moved.add(i);
@@ -436,7 +544,7 @@ export class Room {
     });
   }
   /** What a browser may do to a change of an agent: accept or reject one that waits, take back one that was applied or accepted, clear away one that is over. It cannot make one, alter what one does, or leave anything but the reverse of the change for "Undo": that would run with the rights of whoever clicks it. A change that reaches into what only leaders do is decided by somebody who leads. */
-  private decided(raw: Change | undefined, old: Change | undefined, low: boolean): boolean {
+  private decided(raw: Change | undefined, old: Change | undefined, low: boolean, who = ''): boolean {
     const was = old && cleanChange(old, 'x');
     if (!was) return !raw;
     if (!raw) return was.status !== 'pending';
@@ -446,6 +554,7 @@ export class Room {
     if (now.status === was.status) return same(now.inv, was.inv);
     if (was.status === 'pending' && now.status === 'rejected') return !now.inv;
     if (low && leadOnly([...now.ops, ...(now.inv ?? [])], (id) => this.asks.has(id) || this.leadHas(id))) return false;
+    if (low && this.privateOps([...now.ops, ...(now.inv ?? [])], who)) return false;
     if (was.status === 'pending') return now.status === 'accepted' && !!now.inv && undoes(now.ops, now.inv);
     return (was.status === 'applied' || was.status === 'accepted') && now.status === 'undone' && same(now.inv, was.inv);
   }
@@ -540,9 +649,15 @@ export class Room {
     const now = Date.now();
     if (now - c.canAt > 1000) {
       c.canAt = now;
-      c.can = roleRank[c.role() ?? 'view'] >= roleRank.edit;
+      const role = c.role();
+      c.can = roleRank[role ?? 'view'] >= roleRank.edit;
+      c.lead = leads(role);
     }
     return c.can;
+  }
+  /** Whether this person's drag is shown to others while it lasts: only for what the document would let them move. */
+  mayMove(id: string, lead: boolean): boolean {
+    return lead || !this.leadHas(id);
   }
   private hear(d: dec.Decoder, c: Conn) {
     if (dec.readVarUint(d) !== 1) return;
@@ -550,6 +665,12 @@ export class Room {
     if (!c.ids.has(id)) return;
     const s = this.aware.getStates().get(id) as any;
     if (this.still || !this.can(c)) l.d = l.p = undefined;
+    if (l.p) {
+      l.p = Object.fromEntries(Object.entries(l.p).filter(([k]) => this.mayMove(k, c.lead)));
+      if (!Object.keys(l.p).length) l.p = undefined;
+    }
+    // what a person drags is checked when they say it (see `presence`); this is for an element locked or covered during the drag
+    if (l.d && (s?.mv ?? []).some((k: string) => !this.mayMove(k, c.lead))) l.d = undefined;
     if (this.crowd && !s?.pres && !s?.lead) l.x = l.y = undefined;
     if (idle(l)) {
       if (!this.lives.delete(id)) return;
@@ -606,6 +727,10 @@ export class Room {
     this.size = Y.encodeStateAsUpdate(this.doc).length;
     this.grown = 0;
     return over();
+  }
+  /** What the server itself adds counts as well, without measuring the whole board each time. */
+  adds(n: number) {
+    this.grown += n;
   }
   json(o: any, to?: Conn) {
     const e = enc.createEncoder();
@@ -811,10 +936,14 @@ export class Room {
     this.doc.transact(() => {
       const m = elsMap(this.doc);
       const keep = new Set(els.map((e) => e.id));
-      const held = new Set(owner ? [] : [...this.els().values()].filter((e) => e.lock === 'owner').map((e) => e.id));
+      const held = new Set(
+        owner
+          ? []
+          : [...this.els().values()].filter((e) => this.leadHas(e.id) || !!this.privateOf(e.id)).map((e) => e.id),
+      );
       for (const k of [...m.keys()]) if (!keep.has(k) && !held.has(k)) m.delete(k);
       for (const e of els) {
-        if (held.has(e.id)) continue;
+        if (held.has(e.id) || (!owner && this.privateId && e.pv === this.privateId)) continue;
         const cur = m.get(e.id);
         if (!(cur instanceof Y.Map)) putEl(this.doc, e);
         else {
@@ -855,6 +984,7 @@ export class Room {
       p.uid = c.who;
       p.agent = undefined;
       if (!edit) p.ed = p.mv = undefined;
+      else if (p.mv) p.mv = p.mv.filter((k) => this.mayMove(k, lead));
       if (!lead) p.pres = p.lead = p.call = p.laser = undefined;
       if (this.crowd) {
         if (!p.pres && !p.lead) p.cursor = undefined;
@@ -893,6 +1023,7 @@ export class Room {
       n: 0,
       bytes: 0,
       asks: 0,
+      repairing: false,
       can: false,
       canAt: 0,
       lead: false,
@@ -971,7 +1102,24 @@ export class Room {
               this.grown += u.length;
               seen(this.demo);
               c.lead = leads(can);
-              this.from(c, () => Y.applyUpdate(this.doc, u, c));
+              let pending = false;
+              this.from(c, () => {
+                pending = receive(this.doc, u, c);
+              });
+              if (pending) {
+                // One request is outstanding at a time. An incomplete answer cannot start an endless exchange.
+                if (c.repairing && sub === 1) {
+                  ws.close(1011);
+                  return;
+                }
+                if (!c.repairing) {
+                  c.repairing = true;
+                  const e = enc.createEncoder();
+                  enc.writeVarUint(e, MSG.sync);
+                  sync.writeSyncStep1(e, this.doc);
+                  this.put(c, enc.toUint8Array(e));
+                }
+              } else if (sub === 1) c.repairing = false;
             }
           } // viewers' writes are dropped here, whatever the client sends
         } else if (kind === MSG.aware) {
@@ -1117,7 +1265,7 @@ export class Room {
       const b = one('SELECT was FROM boards WHERE id=? AND was_e=?', this.id, epoch);
       if (!b?.was) return ws.close(4409);
       const doc = new Y.Doc();
-      Y.applyUpdate(doc, new Uint8Array(b.was));
+      receive(doc, new Uint8Array(b.was));
       this.past?.doc.destroy();
       this.past = { e: epoch, doc, els: readAll(doc), at: 0 };
     }
@@ -1128,10 +1276,14 @@ export class Room {
     ws.binaryType = 'nodebuffer';
     ws.on('error', () => {});
     ws.on('close', () => clearTimeout(bye));
-    const e = enc.createEncoder();
-    enc.writeVarUint(e, MSG.sync);
-    sync.writeSyncStep1(e, o.doc);
-    ws.send(enc.toUint8Array(e));
+    let retry = false;
+    const ask = () => {
+      const e = enc.createEncoder();
+      enc.writeVarUint(e, MSG.sync);
+      sync.writeSyncStep1(e, o.doc);
+      ws.send(enc.toUint8Array(e));
+    };
+    ask();
     ws.on('message', (data: Buffer) => {
       try {
         const d = dec.createDecoder(new Uint8Array(data));
@@ -1139,7 +1291,14 @@ export class Room {
         if (roleRank[role() ?? 'view'] < roleRank.edit) return ws.close(4409);
         const u = dec.readVarUint8Array(d);
         if (this.full(u.length)) return ws.close(4413);
-        this.json({ t: 'stale', kept: this.lay(o, u, { ws, who, name, lead: leads(role()) }) }, { ws } as Conn);
+        const result = this.lay(o, u, { ws, who, name, lead: leads(role()) });
+        if (result.pending) {
+          if (!retry) {
+            retry = true;
+            ask();
+            return;
+          }
+        } else this.json({ t: 'stale', kept: result.kept }, { ws } as Conn);
       } catch (e) {
         console.warn('carry', this.id, (e as Error).message);
       }
@@ -1147,7 +1306,7 @@ export class Room {
     });
   }
   /** Field by field: an element the tab made is added once, one it deleted goes, a changed field is set, a text is merged with what was written here meanwhile. An element that somebody deleted meanwhile stays deleted, as always. */
-  private lay(o: NonNullable<Room['past']>, u: Uint8Array, by: unknown): number {
+  private lay(o: NonNullable<Room['past']>, u: Uint8Array, by: unknown) {
     const names = ['els', 'meta', 'threads', 'changes'],
       hit = names.map(() => new Set<string>());
     const offs = names.map((n, i) => {
@@ -1159,8 +1318,9 @@ export class Room {
       m.observeDeep(f);
       return () => m.unobserveDeep(f);
     });
+    let pending = false;
     try {
-      Y.applyUpdate(o.doc, u);
+      pending = receive(o.doc, u);
     } finally {
       offs.forEach((f) => f());
     }
@@ -1229,7 +1389,7 @@ export class Room {
         this.dirty = true;
         throw e;
       }
-    return n; // both or none: a crash in between must neither lose the work nor take it twice
+    return { kept: n, pending }; // both or none: a crash in between must neither lose the work nor take it twice
   }
   destroy() {
     clearTimeout(this.beat);
@@ -1436,7 +1596,7 @@ export function slim(id: string, over = 300e3): boolean {
   const b = one('SELECT doc,updated,epoch FROM boards WHERE id=?', id);
   if (!b?.doc || b.doc.length < over || b.doc.length < (tried.get(id) ?? 0) * 1.5) return false;
   const old = new Y.Doc();
-  Y.applyUpdate(old, new Uint8Array(b.doc));
+  receive(old, new Uint8Array(b.doc));
   const u = lean(old, b.doc.length);
   old.destroy();
   tried.set(id, u ? u.length : b.doc.length);

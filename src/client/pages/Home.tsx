@@ -205,7 +205,8 @@ export function Home({ me, open, reload }: { me: Me; open: (id: string) => void;
     }
   };
   const imp = async (fs: File[]) => {
-    const l = (await Promise.all(fs.map(boardsIn))).flat();
+    const l: Awaited<ReturnType<typeof boardsIn>> = [];
+    for (const f of fs) l.push(...(await boardsIn(f)));
     if (!l.length)
       return toast(L('To nie jest plik tablicy (.handyboard.json).', 'This is not a board file (.handyboard.json).'));
     // a copy made by the app also carries comments and the plan of the workshop

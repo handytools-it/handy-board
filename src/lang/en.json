@@ -1112,6 +1112,7 @@
   "You are no longer a co-host of this board. You can still edit it.": "You are no longer a co-host of this board. You can still edit it.",
   "There is a cover here. Put it beside: under the cover it would be out of sight until it is revealed.": "There is a cover here. Put it beside: under the cover it would be out of sight until it is revealed.",
   "Questions are added by somebody who leads the board. The rest is on the board.": "Questions are added by somebody who leads the board. The rest is on the board.",
+  "Only its author or the host can delete somebody else’s private note.": "Only its author or the host can delete somebody else’s private note.",
   "comment|comments": "comment|comments",
   "{1} with replies will go too. Undo brings everything back.": "{1} with replies will go too. Undo brings everything back.",
   "Delete together with the comments?": "Delete together with the comments?",

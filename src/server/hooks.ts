@@ -231,7 +231,7 @@ export function mountHooks(app: Hono) {
       : c.json({ error: 'login' }, 401);
   });
   app.post('/api/hooks', async (c) => {
-    const u = me(c);
+    let u = me(c);
     if (!u) return c.json({ error: 'login' }, 401);
     if (limited('hooks:' + u.id, 20, 60e3)) return c.json({ error: 'slow_down' }, 429);
     const b = z
@@ -241,11 +241,17 @@ export function mountHooks(app: Hono) {
         kind: z.enum(['request', 'changes']).default('request'),
       })
       .safeParse(await c.req.json().catch(() => ({})));
+    u = me(c);
+    if (!u) return c.json({ error: 'login' }, 401);
     if (!b.success) return c.json({ error: 'bad_url' }, 400);
     if (isDemo(u)) return c.json({ error: 'demo' }, 403);
     const url = parse(b.data.url);
     if (!url) return c.json({ error: 'bad_url' }, 400);
-    const err = await refused(url, can(u, 'network'));
+    const network = can(u, 'network');
+    const err = await refused(url, network);
+    u = me(c);
+    if (!u) return c.json({ error: 'login' }, 401);
+    if (network && !can(u, 'network')) return c.json({ error: 'url_admin_only' }, 400);
     if (err) return c.json({ error: err }, 400);
     if (b.data.kind === 'changes' && !b.data.board_id) return c.json({ error: 'bad_board' }, 400);
     if (b.data.board_id && !userRole(u.id, b.data.board_id)) return c.json({ error: 'no_access' }, 403);

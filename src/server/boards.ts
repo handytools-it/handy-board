@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
+import { Fail } from './http';
 import { langL } from './langs';
 import { awake, busy } from './awake';
 import { rmSync, readdirSync, existsSync, mkdirSync, statSync, statfsSync, writeFileSync } from 'node:fs';
@@ -106,6 +107,7 @@ export function boardFromFile(
   allowed?: (src: string) => boolean,
   space?: string,
 ): string | null {
+  if (!mayAdd(owner)) throw new Fail('demo_limit', 403);
   const raw = Array.isArray(j.els) ? j.els : [];
   if (raw.length > MOST_ELS) return null;
   const pack = j.files && typeof j.files === 'object' ? (j.files as Record<string, unknown>) : {};
@@ -162,6 +164,7 @@ export function createBoard(
     plan?: Meta['plan'];
   } = {},
 ): string {
+  if (!mayAdd(owner)) throw new Fail('demo_limit', 403);
   const id = o.id ?? newId() + newId();
   const t = TEMPLATES.find((x) => x.id === o.template);
   const els =

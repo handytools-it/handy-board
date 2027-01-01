@@ -425,8 +425,9 @@ export function mountDemo(app: Hono) {
   });
   /** The browser of the visitor asks from time to time how much is left, and says whether the person did anything since. */
   app.post('/api/demo/visit', async (c) => {
-    const { u, v } = mine(c);
+    let { u, v } = mine(c);
     const b = await body(c, z.object({ active: z.boolean().default(false) }));
+    ({ u, v } = mine(c));
     if (b.active) seen(u.id);
     const line = waits().length;
     return c.json({

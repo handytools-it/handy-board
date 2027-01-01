@@ -106,15 +106,15 @@ const PLACE = ['x', 'y', 'width', 'height', 'frame', 'on', 'left', 'top', 'row',
 
 const LV: Record<Level, number> = { read: 0, propose: 1, write: 2 };
 type Ctx = Actor & { tokenId: string };
-function caller(c: Context): Ctx {
+function caller(c: Context, count = true): Ctx {
   const a = actorOf(c.req.header('authorization')?.match(/^Bearer (.+)$/i)?.[1]);
   if (!a) throw new Err(401, 'token', 'Send a token in the header: Authorization: Bearer …');
-  if (limited('v1:' + a.tokenId, 600, 60e3)) throw new Err(429, 'slow_down', 'At most 600 requests a minute.');
+  if (count && limited('v1:' + a.tokenId, 600, 60e3)) throw new Err(429, 'slow_down', 'At most 600 requests a minute.');
   return a;
 }
 /** Opens a board for this token. A board that does not exist and one without access look the same. */
-function at(c: Context, need: Level): { a: Ctx; r: Room; id: string; edit: boolean } {
-  const a = caller(c),
+function at(c: Context, need: Level, count = true): { a: Ctx; r: Room; id: string; edit: boolean } {
+  const a = caller(c, count),
     id = c.req.param('id')!;
   const role = !a.boardId || a.boardId === id ? userRole(a.userId, id) : null;
   if (!role) throw new Err(404, 'not_found', 'No such board, or this token has no access to it.');
@@ -606,9 +606,11 @@ export function mountRest(app: Hono) {
     });
   });
   on('post', '/boards', async (c) => {
-    const a = caller(c);
+    let a = caller(c);
     if (a.boardId || a.level !== 'write') throw new Err(403, 'role', 'This token may not create boards.');
     const b = await body(c, NewBoard);
+    a = caller(c, false);
+    if (a.boardId || a.level !== 'write') throw new Err(403, 'role', 'This token may not create boards.');
     if (b.template && !TEMPLATES.some((t) => t.id === b.template))
       throw new Err(400, 'bad_input', `template: one of ${TEMPLATES.map((t) => t.id).join(', ')}`);
     if (b.space && inSpace(a.userId, b.space)?.support !== 0)
@@ -661,8 +663,9 @@ export function mountRest(app: Hono) {
     return c.json(s.show(e));
   });
   on('post', '/boards/:id/elements', async (c) => {
-    const { a, r } = at(c, 'propose');
+    let { a, r } = at(c, 'propose');
     const b = await body(c, Add);
+    ({ a, r } = at(c, 'propose', false));
     const { els, get } = r.view();
     const w = build(b.elements as Item[], els, get, a.name);
     noDraft(a, r.id, w.rights, b.mode);
@@ -682,14 +685,16 @@ export function mountRest(app: Hono) {
     );
   });
   on('patch', '/boards/:id/elements', async (c) => {
-    const { a, r } = at(c, 'propose');
+    let { a, r } = at(c, 'propose');
     const b = await body(c, Patch);
+    ({ a, r } = at(c, 'propose', false));
     const { ids, ...d } = update(a, r, b.elements as Update[], b.mode, b.note);
     return c.json({ ...d, cursor: r.journal.flush(), elements: present(r, ids) });
   });
   on('patch', '/boards/:id/elements/:el', async (c) => {
-    const { a, r } = at(c, 'propose');
+    let { a, r } = at(c, 'propose');
     const b = await body(c, Upd);
+    ({ a, r } = at(c, 'propose', false));
     const { ids, skipped, ...d } = update(
       a,
       r,
@@ -730,8 +735,10 @@ export function mountRest(app: Hono) {
     return c.json({ ...remove(a, r, ids), cursor: r.journal.flush() });
   });
   on('put', '/boards/:id/sync', async (c) => {
-    const { a, r } = at(c, 'write');
-    return c.json(syncIn(a, r, await body(c, Sync)));
+    at(c, 'write');
+    const b = await body(c, Sync);
+    const { a, r } = at(c, 'write', false);
+    return c.json(syncIn(a, r, b));
   });
   on('get', '/boards/:id/changes', (c) => {
     const { r, edit } = at(c, 'read');
@@ -805,7 +812,10 @@ ${lv.map((t) => `- ${t.name}: ${t.description.split('. ')[0].replace(/\.$/, '')}
     const t = TOOLS.find((x) => x.name === c.req.param('name'));
     if (!t) throw new Err(404, 'not_found', 'No such tool. The list is under /api/v1/tools.');
     if (LV[t.level] > LV[a.level]) throw new Err(403, 'role', 'This token may not use this tool.');
-    const o = await perform(a, t, await body(c, t.input), c.req.raw.signal, !!c.req.query('raw'));
+    const b = await body(c, t.input);
+    const current = caller(c, false);
+    if (LV[t.level] > LV[current.level]) throw new Err(403, 'role', 'This token may not use this tool.');
+    const o = await perform(current, t, b, c.req.raw.signal, !!c.req.query('raw'));
     if (c.req.query('raw')) {
       if (!o.png) throw new Err(409, 'no_picture', o.text);
       return new Response(new Uint8Array(o.png), { headers: { 'Content-Type': 'image/png' } });

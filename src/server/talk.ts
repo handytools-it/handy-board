@@ -114,7 +114,7 @@ export function callMe(a: Actor, name: string) {
   run('UPDATE tokens SET name=? WHERE id=?', n, a.tokenId!);
   return `${n} (${t.name.split(' ')[0]})`;
 }
-const OVER =
+export const OVER =
   'The user ended this session on the board. Say goodbye in one sentence and do not call wait_for_message again.';
 /** The tool wait_for_message. Gives the text for the agent. */
 export async function waitFor(
@@ -189,6 +189,8 @@ export async function waitFor(
       if (signal?.aborted) cut();
       else signal?.addEventListener('abort', cut);
     });
+  const token = one('SELECT expires FROM tokens WHERE id=?', a.tokenId!);
+  if (!userRole(a.userId, board) || !token || (token.expires && token.expires <= Date.now())) why = 'end';
   if (why === 'other') return 'You called wait_for_message again elsewhere, so this call ends. Do nothing about it.';
   if (why === 'cut') {
     leaveIn(seat, 6e3);
@@ -310,7 +312,7 @@ export function mountTalk(app: Hono) {
     });
   });
   app.post('/api/boards/:id/talk', async (c) => {
-    const m = me(c);
+    let m = me(c);
     if (m.no) return m.no;
     if (limited('talk:' + m.u!.id, 30, 60e3)) return c.json({ error: 'slow_down' }, 429);
     const b = z
@@ -320,6 +322,8 @@ export function mountTalk(app: Hono) {
         sel: z.array(z.string().max(60)).max(200).default([]),
       })
       .safeParse(await c.req.json().catch(() => ({})));
+    m = me(c);
+    if (m.no) return m.no;
     if (!b.success) return c.json({ error: 'bad_input' }, 400);
     if (next(m.b!, m.u!.id).length >= 20) return c.json({ error: 'slow_down' }, 429);
     const id = add(m.b!, m.u!.id, 'me', m.u!.name, b.data.text, b.data.sel, b.data.how);
@@ -364,7 +368,7 @@ export function mountTalk(app: Hono) {
   });
   /** A key for one agent, one board and one day. It goes into the command the person starts the agent with. */
   app.post('/api/boards/:id/talk/invite', async (c) => {
-    const m = me(c);
+    let m = me(c);
     if (m.no) return m.no;
     if (limited('invite:' + m.u!.id, 20, 600e3)) return c.json({ error: 'slow_down' }, 429);
     const b = z
@@ -373,6 +377,8 @@ export function mountTalk(app: Hono) {
         level: z.enum(['read', 'propose', 'write']).default('write'),
       })
       .safeParse(await c.req.json().catch(() => ({})));
+    m = me(c);
+    if (m.no) return m.no;
     if (!b.success) return c.json({ error: 'bad_input' }, 400);
     run(
       "DELETE FROM tokens WHERE user_id=? AND kind='invite' AND ((board_id=? AND used IS NULL) OR expires<?)",

@@ -42,6 +42,8 @@ export const FILES = [
   'monkey.ts',
   'perf.ts',
   'webkit.ts',
+  'guard.ts',
+  'limits.ts',
 ];
 /** Files that were written while several people worked side by side got their ports by hand, below the others: ten for each. A file named here may also write its number itself. */
 export const GIVEN: Record<string, number> = {

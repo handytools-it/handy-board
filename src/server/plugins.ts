@@ -187,6 +187,9 @@ export function mountPlugins(app: Hono) {
     if (!u) return c.json({ error: 'login' }, 401);
     if (!can(u, 'extend')) return c.json({ error: 'role' }, 403);
     const r = checkPlugin(await c.req.json().catch(() => null));
+    const current = who(c)?.user;
+    if (!current) return c.json({ error: 'login' }, 401);
+    if (!can(current, 'extend')) return c.json({ error: 'role' }, 403);
     if ('err' in r) return c.json({ error: 'bad_plugin', detail: r.err }, 400);
     const p = r.plugin;
     const had = one('SELECT 1 FROM plugins WHERE id=?', p.id);

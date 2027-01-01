@@ -1,51 +1,115 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
 /** Reads a .zip with boards: the copy of all boards from the program on a computer (src/server/zip.ts), or files somebody packed by hand. Plain archives only: entries stored or deflated, no password, no 64-bit sizes. Written from the public description of the format (PKWARE APPNOTE.TXT). */
-export async function unzip(buf: ArrayBuffer): Promise<{ name: string; data: Uint8Array }[]> {
+/** The local copy can carry 150 MB of pictures as base64 in one board (the local import accepts 230 MB); ordinary board files fit within 70 MB. Count matches the writer's 65,000-entry ceiling. */
+export const ZIP_LIMITS = { entries: 65000, entry: 230e6, total: 1024 ** 3, input: 1024 ** 3 };
+/** `wanted`: what is not asked for is left out before its packed data is looked at. */
+async function* entries(
+  buf: ArrayBuffer,
+  wanted: (name: string) => boolean = () => true,
+): AsyncGenerator<{ name: string; data: Uint8Array }> {
+  if (buf.byteLength > ZIP_LIMITS.input) throw new Error('damaged');
   const v = new DataView(buf),
     u = new Uint8Array(buf);
   let e = buf.byteLength - 22;
-  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error('not a zip');
+  const end = Math.max(0, e - 65535);
+  while (e >= end && (v.getUint32(e, true) !== 0x06054b50 || e + 22 + v.getUint16(e + 20, true) !== u.length)) e--;
+  if (e < end) throw new Error('not a zip');
   const n = v.getUint16(e + 10, true),
-    out: { name: string; data: Uint8Array }[] = [];
-  let p = v.getUint32(e + 16, true);
+    directory = v.getUint32(e + 16, true),
+    length = v.getUint32(e + 12, true);
+  if (
+    n > ZIP_LIMITS.entries ||
+    v.getUint16(e + 4, true) ||
+    v.getUint16(e + 6, true) ||
+    v.getUint16(e + 8, true) !== n ||
+    directory + length !== e
+  )
+    throw new Error('damaged');
+  let p = directory,
+    total = 0;
   for (let i = 0; i < n; i++) {
-    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('not a zip');
-    const p0 = p,
-      how = v.getUint16(p + 10, true),
+    if (p + 46 > e || v.getUint32(p, true) !== 0x02014b50) throw new Error('not a zip');
+    const how = v.getUint16(p + 10, true),
+      flags = v.getUint16(p + 8, true),
       size = v.getUint32(p + 20, true),
+      plain = v.getUint32(p + 24, true),
+      sum = v.getUint32(p + 16, true),
       nl = v.getUint16(p + 28, true),
       at = v.getUint32(p + 42, true),
-      name = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl));
-    p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
-    const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true),
-      raw = u.slice(from, from + size);
-    if (how === 0) out.push({ name, data: raw });
-    else if (how === 8)
-      out.push({ name, data: await unpack(raw, v.getUint32(p0 + 24, true), v.getUint32(p0 + 16, true)) });
+      next = p + 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    if (next > e) throw new Error('damaged');
+    const name = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl));
+    p = next;
+    if (!wanted(name)) continue;
+    if (
+      flags & 1 ||
+      (how !== 0 && how !== 8) ||
+      plain > ZIP_LIMITS.entry ||
+      plain > ZIP_LIMITS.total - total ||
+      at + 30 > directory ||
+      v.getUint32(at, true) !== 0x04034b50
+    )
+      throw new Error('damaged');
+    const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+    if (from + size > directory) throw new Error('damaged');
+    const raw = u.subarray(from, from + size);
+    const data = how === 0 ? raw : await unpack(raw, plain, ZIP_LIMITS.total - total);
+    if (data.length !== plain || crc(data) !== sum) throw new Error('damaged');
+    total += data.length;
+    yield { name, data };
   }
+  if (p !== e) throw new Error('damaged');
+}
+export async function unzip(buf: ArrayBuffer): Promise<{ name: string; data: Uint8Array }[]> {
+  const out: { name: string; data: Uint8Array }[] = [];
+  for await (const entry of entries(buf)) out.push(entry);
   return out;
 }
-/** One packed entry. The browser unpacks it; a browser that cannot (Safari and Firefox from before 2023 have no 'deflate-raw') gets it unpacked here, and checked against the sum kept in the file. */
-async function unpack(raw: Uint8Array<ArrayBuffer>, size: number, sum: number): Promise<Uint8Array> {
+/** Read actual output a chunk at a time: the size in an archive is only a claim. Stop the producer as soon as it exceeds either budget, including a false declared size. */
+async function unpack(raw: Uint8Array<ArrayBuffer>, size: number, left: number): Promise<Uint8Array> {
+  const limit = Math.min(size, ZIP_LIMITS.entry, left);
   let s: DecompressionStream;
   try {
     s = new DecompressionStream('deflate-raw');
   } catch {
-    const data = inflate(raw, size);
-    if (crc(data) !== sum) throw new Error('damaged');
-    return data;
+    return inflate(raw, size);
   }
-  return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(s)).arrayBuffer());
+  const reader = new Blob([raw]).stream().pipeThrough(s).getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.length;
+      if (length > limit) throw new Error('damaged');
+      chunks.push(value);
+    }
+  } catch (e) {
+    await reader.cancel().catch(() => {});
+    throw e;
+  } finally {
+    reader.releaseLock();
+  }
+  if (length !== size) throw new Error('damaged');
+  const data = new Uint8Array(length);
+  let at = 0;
+  for (const chunk of chunks) {
+    data.set(chunk, at);
+    at += chunk.length;
+  }
+  return data;
 }
 /** The check sum of a .zip entry (CRC-32). */
+const sums = Uint32Array.from({ length: 256 }, (_, i) => {
+  let c = i;
+  for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+  return c >>> 0;
+});
 function crc(d: Uint8Array): number {
   let c = ~0;
-  for (let i = 0; i < d.length; i++) {
-    c ^= d[i];
-    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
-  }
+  for (let i = 0; i < d.length; i++) c = (c >>> 8) ^ sums[(c ^ d[i]) & 255];
   return ~c >>> 0;
 }
 
@@ -82,6 +146,7 @@ const LEN = Array.from({ length: 29 }, (_, i) => (i < 8 || i === 28 ? 0 : (i - 4
 let fixed: [Codes, Codes] | null = null;
 /** Unpacks "deflate" data without the browser's help. Written for this project from the public description of the format (RFC 1951). `size` is how long the result has to be. */
 export function inflate(src: Uint8Array, size: number): Uint8Array {
+  if (!Number.isSafeInteger(size) || size < 0 || size > ZIP_LIMITS.entry) throw new Error('damaged');
   const out = new Uint8Array(size);
   let at = 0,
     held = 0,
@@ -180,11 +245,13 @@ export async function boardsIn(
       return [];
     }
   };
-  if (!/\.zip$/i.test(f.name) && !/zip/.test(f.type)) return read(await f.text());
   try {
-    return (await unzip(await f.arrayBuffer()))
-      .filter((x) => /\.json$/i.test(x.name) && !x.name.startsWith('__MACOSX/'))
-      .flatMap((x) => read(new TextDecoder().decode(x.data)));
+    if (!/\.zip$/i.test(f.name) && !/zip/.test(f.type)) return f.size > ZIP_LIMITS.entry ? [] : read(await f.text());
+    if (f.size > ZIP_LIMITS.input) return [];
+    const board = (name: string) => /\.json$/i.test(name) && !name.startsWith('__MACOSX/');
+    const boards: ReturnType<typeof read> = [];
+    for await (const x of entries(await f.arrayBuffer(), board)) boards.push(...read(new TextDecoder().decode(x.data)));
+    return boards;
   } catch {
     return [];
   }

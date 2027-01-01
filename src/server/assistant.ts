@@ -472,6 +472,7 @@ export function standing(r: Room, t: Thread, m: Msg): boolean {
   const n = hit.en ? hit.role.en : hit.role.pl;
   const name = n[0].toUpperCase() + n.slice(1) + ' (AI)';
   const say = (text: string) => {
+    if (!userRole(a.user_id, r.id)) return;
     try {
       postComment(r, { id: a.user_id, name, agent: true }, { thread: t.id, text: text.slice(0, 4000) });
     } catch (e) {
@@ -586,9 +587,11 @@ export function mountAssistant(app: Hono) {
     return null;
   };
   app.post('/api/providers', async (c) => {
-    const u = me(c);
+    let u = me(c);
     if (!u) return c.json({ error: 'login' }, 401);
     const b = await sent(c);
+    u = me(c);
+    if (!u) return c.json({ error: 'login' }, 401);
     const err = check(b, can(u, 'network'));
     if (err) return c.json({ error: err }, 400);
     if (!String(b.model || '').trim()) return c.json({ error: 'model' }, 400);
@@ -612,11 +615,15 @@ export function mountAssistant(app: Hono) {
   });
   /** Changes a key that is already there. The address stays, so a stored key can never be sent somewhere else. */
   app.patch('/api/providers/:id', async (c) => {
-    const u = me(c);
+    let u = me(c);
     if (!u) return c.json({ error: 'login' }, 401);
-    const p = one('SELECT * FROM providers WHERE id=? AND user_id=?', c.req.param('id'), u.id) as Prov | undefined;
+    let p = one('SELECT * FROM providers WHERE id=? AND user_id=?', c.req.param('id'), u.id) as Prov | undefined;
     if (!p) return c.json({ error: 'no_provider' }, 404);
     const b = await sent(c, false);
+    u = me(c);
+    if (!u) return c.json({ error: 'login' }, 401);
+    p = one('SELECT * FROM providers WHERE id=? AND user_id=?', c.req.param('id'), u.id) as Prov | undefined;
+    if (!p) return c.json({ error: 'no_provider' }, 404);
     const list = b.models === undefined ? modelsOf(p) : names(b.models);
     const model =
       String(b.model ?? '')
@@ -638,7 +645,7 @@ export function mountAssistant(app: Hono) {
   });
   /** Sign-in with OpenRouter: the browser brings back a one-time code, the server trades it for a key. The key never passes through the browser. */
   app.post('/api/providers/openrouter', async (c) => {
-    const u = me(c);
+    let u = me(c);
     if (!u) return c.json({ error: 'login' }, 401);
     if (limited('or:' + u.id, 10, 600e3)) return c.json({ error: 'slow_down' }, 429);
     const b = z
@@ -672,6 +679,8 @@ export function mountAssistant(app: Hono) {
     } catch {
       /* the automatic choice is enough to start */
     }
+    u = me(c);
+    if (!u) return c.json({ error: 'login' }, 401);
     const old = one(
       'SELECT * FROM providers WHERE user_id=? AND base_url=? ORDER BY created LIMIT 1',
       u.id,
@@ -706,10 +715,12 @@ export function mountAssistant(app: Hono) {
   });
   /** Asks the provider which models this key can use, so nobody has to know model names by heart. */
   app.post('/api/providers/models', async (c) => {
-    const u = me(c);
+    let u = me(c);
     if (!u) return c.json({ error: 'login' }, 401);
     if (limited('models:' + u.id, 30, 60e3)) return c.json({ error: 'slow_down' }, 429);
     let b = await sent(c);
+    u = me(c);
+    if (!u) return c.json({ error: 'login' }, 401);
     if (b.id) {
       const p = one('SELECT * FROM providers WHERE id=? AND user_id=?', String(b.id), u.id) as Prov | undefined;
       if (!p) return c.json({ error: 'no_provider' }, 404);
@@ -741,12 +752,16 @@ export function mountAssistant(app: Hono) {
 
   app.post('/api/boards/:id/ai', async (c) => {
     const id = c.req.param('id');
-    const w = who(c, id);
-    const role = roleOf(w, id);
+    let w = who(c, id);
+    let role = roleOf(w, id);
     if (!w?.user || !role) return c.json({ error: 'login' }, 401);
     if (limited('ai:' + w.id, 40, 60e3)) return c.json({ error: 'slow_down' }, 429);
     if (hosting(w.user, id)) return c.json({ error: 'demo_look' }, 403); // what strangers wrote in the demo is not sent to anybody's AI model
     const b = await sent(c);
+    w = who(c, id);
+    role = roleOf(w, id);
+    if (!w?.user || !role) return c.json({ error: 'login' }, 401);
+    if (hosting(w.user, id)) return c.json({ error: 'demo_look' }, 403);
     const own = usable(w.user.id).find((x) => x.id === b.provider);
     if (!own) return c.json({ error: 'no_provider' }, 400);
     const p = { ...own, model: modelsOf(own).includes(b.model) ? String(b.model) : own.model };
@@ -824,13 +839,17 @@ export function mountAssistant(app: Hono) {
   });
   app.post('/api/boards/:id/agents', async (c) => {
     const id = c.req.param('id');
-    const w = who(c, id);
-    const role = roleOf(w, id);
+    let w = who(c, id);
+    let role = roleOf(w, id);
     if (!w?.user || !role) return c.json({ error: 'login' }, 401);
     if (roleRank[role] < roleRank.edit || !userRole(w.user.id, id)) return c.json({ error: 'role' }, 403);
     const b = z
       .object({ role: z.string(), provider: z.string(), extra: z.string().max(500).optional() })
       .safeParse(await c.req.json().catch(() => ({})));
+    w = who(c, id);
+    role = roleOf(w, id);
+    if (!w?.user || !role) return c.json({ error: 'login' }, 401);
+    if (roleRank[role] < roleRank.edit || !userRole(w.user.id, id)) return c.json({ error: 'role' }, 403);
     if (!b.success || !roleById(b.data.role)) return c.json({ error: 'bad_role' }, 400);
     if (!usable(w.user.id).some((x) => x.id === b.data.provider)) return c.json({ error: 'no_provider' }, 400);
     if (one('SELECT 1 FROM board_agents WHERE board_id=? AND role=?', id, b.data.role))

@@ -418,7 +418,9 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
     k.forEach(([n, m]) => limited(n, m, 600e3)); // counted before the slow check, so a burst of tries cannot slip by together
     const u = one('SELECT id,pass FROM users WHERE email=?', b.email);
     const ok = await checkPass(b.password, u?.pass || DUMMY);
-    if (!u || !u.pass || !ok) throw new Fail('bad_login', 401);
+    if (!u || !u.pass || !ok || one('SELECT pass FROM users WHERE id=?', u.id)?.pass !== u.pass)
+      throw new Fail('bad_login', 401);
+    if (!inside(c)) return nothing(c);
     k.forEach(([n]) => forgive(n));
     return c.json(second(c, u.id) ? { second: true } : { ok: true });
   });
@@ -452,11 +454,12 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
     return c.json({ ok: true });
   });
   app.post('/api/account', async (c) => {
-    const u = user(c);
+    let u = user(c);
     const b = await body(
       c,
       z.object({ name: Name.optional(), old: z.string().max(200).optional(), password: Pass.optional() }),
     );
+    u = user(c);
     if (b.name) run('UPDATE users SET name=? WHERE id=?', b.name, u.id);
     if (b.password) {
       real(u);
@@ -466,7 +469,12 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
       /* the new session counts as proof, so with a second step the password alone is not enough */ if (had) {
         if (!(await checkPass(b.old ?? '', had))) throw new Fail('bad_login', 403);
       } else fresh(c, u);
-      run('UPDATE users SET pass=? WHERE id=?', await hashPass(b.password), u.id);
+      const hash = await hashPass(b.password);
+      u = real(user(c));
+      const current = one('SELECT pass,totp FROM users WHERE id=?', u.id);
+      if (current.pass !== had || current.totp !== totp) throw new Fail('bad_login', 403);
+      if (totp || !had) fresh(c, u);
+      run('UPDATE users SET pass=? WHERE id=?', hash, u.id);
       endSessions(u.id, c, false);
       startSession(c, u.id);
     }
@@ -482,7 +490,8 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
       throw new Fail('bad_reset', 403);
     }
     const h = await hashPass(b.password);
-    if (!run('DELETE FROM resets WHERE hash=?', sha(b.token)).changes) throw new Fail('bad_reset', 403);
+    if (!run('DELETE FROM resets WHERE hash=? AND expires>?', sha(b.token), Date.now()).changes)
+      throw new Fail('bad_reset', 403);
     run('UPDATE users SET pass=? WHERE id=?', h, r.user_id);
     endSessions(r.user_id, c, false);
     run('DELETE FROM tokens WHERE user_id=?', r.user_id);
@@ -527,7 +536,7 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
     });
   });
   app.post('/api/confirm', async (c) => {
-    const u = real(user(c));
+    let u = real(user(c));
     const b = await body(
       c,
       z.object({
@@ -536,6 +545,7 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
         passkey: Signed.optional(),
       }),
     );
+    u = real(user(c));
     const k = 'proof:' + u.id;
     if (spent(k, 10, 600e3)) throw new Fail('slow_down', 429);
     limited(k, 10, 600e3);
@@ -544,6 +554,9 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
     if (b.passkey) ok = passkeyOf(c, 'pk-proof', b.passkey)?.user_id === u.id;
     else {
       ok = row.pass ? await checkPass(b.password ?? '', row.pass) : !!row.totp;
+      u = real(user(c));
+      const current = one('SELECT pass,totp FROM users WHERE id=?', u.id);
+      if (current.pass !== row.pass || current.totp !== row.totp) ok = false;
       if (ok && row.totp) ok = useCode(u.id, b.code ?? '');
     }
     if (!ok) throw new Fail(b.passkey ? 'bad_passkey' : row.totp && b.code ? 'bad_proof' : 'bad_login', 403);
@@ -560,8 +573,9 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
     return c.json({ t: keep('totp', { uid: u.id, secret }, 900e3), secret, uri: otpUri(secret, u.email, env.name) });
   });
   app.post('/api/totp/on', async (c) => {
-    const u = real(user(c));
+    let u = real(user(c));
     const b = await body(c, z.object({ t: z.string().max(100), code: z.string().max(40) }));
+    u = real(user(c));
     const w = peek<{ uid: string; secret: string }>('totp', b.t);
     if (!w || w.uid !== u.id) throw new Fail('step_gone');
     if (limited('totp:' + u.id, 20, 600e3)) throw new Fail('slow_down', 429);
@@ -604,7 +618,7 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
     });
   });
   app.post('/api/passkeys', async (c) => {
-    const u = real(user(c));
+    let u = real(user(c));
     const b = await body(
       c,
       z.object({
@@ -613,6 +627,7 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
         attestationObject: z.string().max(60000),
       }),
     );
+    u = real(user(c));
     let ch = '';
     try {
       ch = String(JSON.parse(Buffer.from(b.clientDataJSON, 'base64url').toString('utf8')).challenge);
@@ -1035,6 +1050,11 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
       throw new Fail('too_many_invites');
     const o = originOf(c);
     const make = (mail: string | null, label: string | null = null) => {
+      const current = may(c, 'invite');
+      if (!can(current, 'spaces') && sp.some((x) => !inSpace(current.id, x)?.lead)) throw new Fail('no_space', 404);
+      if (names.some((n, i) => !n || !spaceName(sp[i]))) throw new Fail('no_space', 404);
+      if ((one('SELECT count(*) n FROM invites WHERE expires>?', Date.now())?.n ?? 0) >= 200)
+        throw new Fail('too_many_invites');
       const t = secretToken(18);
       run(
         'INSERT INTO invites(hash,created_by,expires,created,mail,tail,spaces,label) VALUES(?,?,?,?,?,?,?,?)',
@@ -1069,6 +1089,7 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
       const t = make(m);
       try {
         await send({ to: m, ...inviteMail(b.lang, u.name, `${o}/join#${t}`, names as string[]) });
+        may(c, 'invite');
         run('DELETE FROM invites WHERE mail=? AND hash<>?', m, sha(t));
         /* only the newest letter to one address works */ sent.push(m);
       } catch {
@@ -1082,6 +1103,7 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
   app.patch('/api/invites/:id', async (c) => {
     may(c, 'invite');
     const b = await body(c, z.object({ name: Name }));
+    may(c, 'invite');
     run('UPDATE invites SET label=? WHERE rowid=?', b.name, +c.req.param('id') || 0);
     return c.json({ ok: true });
   });

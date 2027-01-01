@@ -107,6 +107,9 @@ export function mountLangs(app: Hono) {
     if (!u) return c.json({ error: 'login' }, 401);
     if (!can(u, 'extend')) return c.json({ error: 'role' }, 403);
     const r = checkLang(await c.req.json().catch(() => null), known);
+    const current = who(c)?.user;
+    if (!current) return c.json({ error: 'login' }, 401);
+    if (!can(current, 'extend')) return c.json({ error: 'role' }, 403);
     if ('err' in r) return c.json({ error: 'bad_lang', detail: r.err }, 400);
     const { code, name } = r.file;
     if (!one('SELECT 1 FROM langs WHERE code=?', code) && one('SELECT count(*) n FROM langs')!.n >= 60)
