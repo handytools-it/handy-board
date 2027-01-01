@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
 import type { El } from './types';
-import { bounds, center, inside, overlaps, union, type Box, type Get } from './geometry';
+import { bounds, center, inside, overlaps, union, type Box, type Get, gridSpot } from './geometry';
 import { tableLayout } from './draw';
 
 /** Where people put a thing says what they mean by it. This file reads that: what lies on what, in which table cell, and which notes were put close together. */
@@ -212,9 +212,8 @@ export function spotIn(
     return { x: x0, y: y0 };
   }
   const step = Math.max(10, Math.round(Math.min(w, h) / 4));
-  for (let y = a.y + 8; y + h <= a.y + a.h - 4; y += step)
-    for (let x = a.x + 8; x + w <= a.x + a.w - 4; x += step)
-      if (free(x, y)) return { x: Math.round(x), y: Math.round(y) };
+  const s = gridSpot(w, h, taken, { x: a.x + 8, y: a.y + 8, w: a.w - 12, h: a.h - 12 }, step, 8);
+  if (s) return { x: Math.round(s.x), y: Math.round(s.y) };
   return { x: clampX(a.x + a.w / 2 - w / 2), y: clampY(a.y + a.h / 2 - h / 2) };
 }
 /** A free place right next to an element: to the right, below, to the left, above, then further out. */

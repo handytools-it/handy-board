@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
 import type * as Y from 'yjs';
-import { all, one, run } from './db';
+import { all, one, run, tx } from './db';
 import { okId } from '../shared/valid';
 
 /**
@@ -104,8 +104,8 @@ export class Journal {
     let seq = before;
     const at = Date.now();
     const l = [...this.wait];
-    this.wait.clear();
     run('BEGIN');
+    this.wait.clear();
     try {
       for (const [id, p] of l) {
         const old = one('SELECT made,gone,fields FROM journal WHERE board_id=? AND el=?', this.board, id);
@@ -166,6 +166,22 @@ export class Journal {
       });
     }
     return seq;
+  }
+}
+/** After a crash the journal can be ahead of the board: it is written at once, the content a moment later. Then every cursor given out before is too old, so integrations read the board again instead of trusting changes that are not there. */
+export function agree(board: string, has: (el: string) => boolean) {
+  const b = one('SELECT jseq,jdoc FROM boards WHERE id=?', board);
+  if (!b || b.jdoc === null || b.jdoc >= b.jseq) return;
+  const seq = b.jseq + 1;
+  try {
+    tx(() => {
+      for (const { el } of all('SELECT el FROM journal WHERE board_id=? AND seq>?', board, b.jdoc))
+        if (has(el)) run('UPDATE journal SET seq=?,gone=0 WHERE board_id=? AND el=?', seq, board, el);
+        else run('DELETE FROM journal WHERE board_id=? AND el=?', board, el);
+      run('UPDATE boards SET jseq=?,jfloor=?,jdoc=? WHERE id=?', seq, seq, seq, board);
+    });
+  } catch (e) {
+    console.error('journal', board, e);
   }
 }
 export const cursor = (board: string): number => one('SELECT jseq FROM boards WHERE id=?', board)?.jseq ?? 0;

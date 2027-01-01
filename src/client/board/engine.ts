@@ -1372,6 +1372,18 @@ export class Engine {
     );
     return true;
   }
+  /** A change that reaches into a private note of somebody else waits for its author or the host. The server refuses it as a whole, so nothing of it is done here. */
+  private forAuthor(ops: Op[]): boolean {
+    const hers = (i: string) => !!this.els.get(i) && this.masked(this.els.get(i)!);
+    if (this.leads() || !ops.some((o) => o.op !== 'add' && hers(o.id))) return false;
+    this.toast(
+      L(
+        'Ta zmiana dotyczy cudzej prywatnej karteczki. Decyduje jej autor albo prowadzący.',
+        'This change is about somebody else’s private note. Its author or the host decides.',
+      ),
+    );
+    return true;
+  }
   decide(c: Change, ok: boolean) {
     const at = c.ops.flatMap((o) => (o.op === 'add' ? [] : [o.id]));
     if (ok && (this.blocked(at) || this.owned(at))) return;
@@ -1382,7 +1394,7 @@ export class Engine {
           'This proposal is about a question. Somebody who leads the board accepts it.',
         ),
       );
-    if (ok && this.forLeader(c.ops)) return;
+    if (ok && (this.forLeader(c.ops) || this.forAuthor(c.ops))) return;
     this.act(() => {
       if (ok) recordChange(this.doc, { ...c, inv: applyOps(this.doc, c.ops), status: 'accepted' });
       else recordChange(this.doc, { ...c, status: 'rejected' });
@@ -1392,7 +1404,8 @@ export class Engine {
     const cur = readChange(this.doc, c.id);
     if (!cur?.inv || !['applied', 'accepted'].includes(cur.status)) return;
     const at = cur.inv.flatMap((o) => (o.op === 'add' ? [] : [o.id]));
-    if (this.blocked(at) || this.owned(at) || this.forLeader([...cur.ops, ...cur.inv])) return;
+    const all = [...cur.ops, ...cur.inv];
+    if (this.blocked(at) || this.owned(at) || this.forLeader(all) || this.forAuthor(all)) return;
     this.act(() => {
       applyOps(this.doc, cur.inv as Op[]);
       recordChange(this.doc, { ...cur, status: 'undone' });

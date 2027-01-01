@@ -11,6 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
 import { fit, textW, wrap } from '../src/shared/text';
+import { gridSpot, overlaps as meet } from '../src/shared/geometry';
 import { parseMermaid, layoutGraph, outlineToTree, mindGraph, cluster, arrange, freeSpot } from '../src/shared/layout';
 import { applyOps, elsMap, patchEl, putEl, readAll, readThreads, threadsMap, tidyThreads } from '../src/shared/ops';
 import * as enc from 'lib0/encoding';
@@ -3433,4 +3434,35 @@ test('borders of fields can be seen in every look: 3:1 against the field, the ca
   assert.ok(contrast('#ffffff', /\.ib sup\.calm \{\s*background: (#[0-9a-f]{6});\s*color: #fff;/.exec(css)![1]) >= 4.5);
   assert.ok(contrast(classic('pencil3'), classic('pencil2')) >= 4.5);
   assert.match(css, /\.ib\.pencil\.on \{\s*background: var\(--pencil2\);\s*color: var\(--pencil3\);/);
+});
+
+test('the search for a free place finds the same place as trying each one, and never takes long', () => {
+  let seed = 7;
+  const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let i = 0; i < 300; i++) {
+    const a = { x: rnd(50) - 25, y: rnd(50) - 25, w: 200 + rnd(900), h: 200 + rnd(900) };
+    const taken = Array.from({ length: rnd(40) }, () => ({
+      x: rnd(1000),
+      y: rnd(1000),
+      w: 10 + rnd(300),
+      h: 10 + rnd(300),
+    }));
+    const w = 20 + rnd(200),
+      h = 20 + rnd(200);
+    let want: { x: number; y: number } | null = null;
+    for (let y = a.y; y + h <= a.y + a.h && !want; y += 20)
+      for (let x = a.x; x + w <= a.x + a.w && !want; x += 20)
+        if (!taken.some((b) => meet(b, { x, y, w, h }, 14))) want = { x, y };
+    assert.deepEqual(gridSpot(w, h, taken, a, 20, 14), want);
+  }
+  // a million wide, full of things, with gaps too narrow for anything
+  const full = Array.from({ length: 10000 }, (_, i) => ({
+    x: (i % 100) * 10000,
+    y: Math.floor(i / 100) * 10000,
+    w: 9900,
+    h: 9900,
+  }));
+  const t = Date.now();
+  for (let i = 0; i < 50; i++) assert.equal(gridSpot(180, 180, full, { x: 0, y: 0, w: 1e6, h: 1e6 }, 20, 14), null);
+  assert.ok(Date.now() - t < 2000, `${Date.now() - t} ms`);
 });

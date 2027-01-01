@@ -2,7 +2,7 @@
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
 import dagre from '@dagrejs/dagre';
 import { type El, type Op, type ShapeKind, newId } from './types';
-import { type Box, type Get, bounds, center, inside, overlaps, route, union } from './geometry';
+import { type Box, type Get, bounds, center, inside, overlaps, route, union, gridSpot } from './geometry';
 import { fit, textW } from './text';
 import { cardLayout, normalize } from './draw';
 
@@ -91,10 +91,8 @@ export function readingOrder(els: El[]): El[] {
 export function freeSpot(w: number, h: number, els: El[], get: Get, area?: Box): { x: number; y: number } {
   const taken = els.filter((e) => e.t !== 'frame' && e.t !== 'line').map((e) => bounds(e, get));
   if (area) {
-    const step = 20;
-    for (let y = area.y + 30; y + h <= area.y + area.h - 10; y += step)
-      for (let x = area.x + 24; x + w <= area.x + area.w - 10; x += step)
-        if (!taken.some((b) => overlaps(b, { x, y, w, h }, 14))) return { x, y };
+    const s = gridSpot(w, h, taken, { x: area.x + 24, y: area.y + 30, w: area.w - 34, h: area.h - 40 }, 20, 14);
+    if (s) return s;
     const low = taken.filter((b) => overlaps(b, area)).reduce((m, b) => Math.max(m, b.y + b.h), area.y + 10);
     return { x: area.x + 24, y: low + 20 };
   }

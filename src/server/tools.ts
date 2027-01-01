@@ -1753,7 +1753,6 @@ export function shift(list: El[], at: { x: number; y: number }, z = 0): El[] {
 /** Comments share the document and disk budget of every other addition. Deleting and closing stay possible on a full board. */
 export function commentRoom(r: Room, more: number) {
   if (r.full() || r.full(more) || !spare(more)) throw new ToolError(FULL);
-  r.adds(more);
 }
 export function postComment(
   r: Room,
@@ -1780,7 +1779,7 @@ export function postComment(
     while (e && pins.some((q) => Math.abs(q.x - p.x) < 24 && Math.abs(q.y - p.y) < 24)) p.x -= 36;
     t = { id: newId(), ...pinTo(p, e, get), msgs: [msg] };
   }
-  if (msg) commentRoom(r, Buffer.byteLength(JSON.stringify(t)));
+  if (msg) commentRoom(r, Buffer.byteLength(JSON.stringify(i.thread ? msg : t)));
   r.doc.transact(() => m.set(t!.id, t!), 'server');
   if (msg && !by.agent && called.fn) {
     const f = called.fn,

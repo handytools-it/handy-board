@@ -1,32 +1,42 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
 /** Reads a .zip with boards: the copy of all boards from the program on a computer (src/server/zip.ts), or files somebody packed by hand. Plain archives only: entries stored or deflated, no password, no 64-bit sizes. Written from the public description of the format (PKWARE APPNOTE.TXT). */
-/** The local copy can carry 150 MB of pictures as base64 in one board (the local import accepts 230 MB); ordinary board files fit within 70 MB. Count matches the writer's 65,000-entry ceiling. */
-export const ZIP_LIMITS = { entries: 65000, entry: 230e6, total: 1024 ** 3, input: 1024 ** 3 };
+/** The local copy can carry 150 MB of pictures as base64 in one board (the local import accepts 230 MB); ordinary board files fit within 70 MB. Count, size of the file and sum match what the writer can make: one entry is read at a time, so a large copy does not have to fit in memory. */
+export const ZIP_LIMITS = { entries: 65000, entry: 230e6, total: 16e9, input: 4.2e9 };
 /** `wanted`: what is not asked for is left out before its packed data is looked at. */
 async function* entries(
-  buf: ArrayBuffer,
+  file: Blob,
   wanted: (name: string) => boolean = () => true,
 ): AsyncGenerator<{ name: string; data: Uint8Array }> {
-  if (buf.byteLength > ZIP_LIMITS.input) throw new Error('damaged');
-  const v = new DataView(buf),
-    u = new Uint8Array(buf);
-  let e = buf.byteLength - 22;
-  const end = Math.max(0, e - 65535);
-  while (e >= end && (v.getUint32(e, true) !== 0x06054b50 || e + 22 + v.getUint16(e + 20, true) !== u.length)) e--;
-  if (e < end) throw new Error('not a zip');
-  const n = v.getUint16(e + 10, true),
-    directory = v.getUint32(e + 16, true),
-    length = v.getUint32(e + 12, true);
+  if (file.size > ZIP_LIMITS.input) throw new Error('damaged');
+  const part = async (from: number, to: number) => new DataView(await file.slice(from, to).arrayBuffer());
+  const tailAt = Math.max(0, file.size - 22 - 65535),
+    tail = await part(tailAt, file.size);
+  let z = tail.byteLength - 22;
+  while (
+    z >= 0 &&
+    (tail.getUint32(z, true) !== 0x06054b50 || z + 22 + tail.getUint16(z + 20, true) !== tail.byteLength)
+  )
+    z--;
+  if (z < 0) throw new Error('not a zip');
+  const n = tail.getUint16(z + 10, true),
+    directory = tail.getUint32(z + 16, true),
+    length = tail.getUint32(z + 12, true),
+    end = tailAt + z;
   if (
     n > ZIP_LIMITS.entries ||
-    v.getUint16(e + 4, true) ||
-    v.getUint16(e + 6, true) ||
-    v.getUint16(e + 8, true) !== n ||
-    directory + length !== e
+    tail.getUint16(z + 4, true) ||
+    tail.getUint16(z + 6, true) ||
+    tail.getUint16(z + 8, true) !== n ||
+    directory + length !== end ||
+    length > 64e6
   )
     throw new Error('damaged');
-  let p = directory,
+  // the list of what is inside; the entries themselves are read one by one
+  const v = await part(directory, end),
+    e = length,
+    u = new Uint8Array(v.buffer);
+  let p = 0,
     total = 0;
   for (let i = 0; i < n; i++) {
     if (p + 46 > e || v.getUint32(p, true) !== 0x02014b50) throw new Error('not a zip');
@@ -47,13 +57,14 @@ async function* entries(
       (how !== 0 && how !== 8) ||
       plain > ZIP_LIMITS.entry ||
       plain > ZIP_LIMITS.total - total ||
-      at + 30 > directory ||
-      v.getUint32(at, true) !== 0x04034b50
+      at + 30 > directory
     )
       throw new Error('damaged');
-    const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+    const h = await part(at, at + 30);
+    if (h.getUint32(0, true) !== 0x04034b50) throw new Error('damaged');
+    const from = at + 30 + h.getUint16(26, true) + h.getUint16(28, true);
     if (from + size > directory) throw new Error('damaged');
-    const raw = u.subarray(from, from + size);
+    const raw = new Uint8Array((await part(from, from + size)).buffer as ArrayBuffer);
     const data = how === 0 ? raw : await unpack(raw, plain, ZIP_LIMITS.total - total);
     if (data.length !== plain || crc(data) !== sum) throw new Error('damaged');
     total += data.length;
@@ -63,7 +74,7 @@ async function* entries(
 }
 export async function unzip(buf: ArrayBuffer): Promise<{ name: string; data: Uint8Array }[]> {
   const out: { name: string; data: Uint8Array }[] = [];
-  for await (const entry of entries(buf)) out.push(entry);
+  for await (const entry of entries(new Blob([buf]))) out.push(entry);
   return out;
 }
 /** Read actual output a chunk at a time: the size in an archive is only a claim. Stop the producer as soon as it exceeds either budget, including a false declared size. */
@@ -233,26 +244,30 @@ export function inflate(src: Uint8Array, size: number): Uint8Array {
   if (o !== size) throw new Error('damaged');
   return out;
 }
-/** The boards in a file somebody picked: one board file, or a .zip with several. What is not a board is left out. */
-export async function boardsIn(
-  f: File,
-): Promise<{ title?: string; els: unknown[]; files?: Record<string, string>; askRight?: Record<string, string[]> }[]> {
-  const read = (t: string) => {
+export type FromFile = {
+  title?: string;
+  els: unknown[];
+  files?: Record<string, string>;
+  askRight?: Record<string, string[]>;
+};
+/** The boards in a file somebody picked: one board file, or a .zip with several, given one at a time. What is not a board is left out. Throws when the archive is damaged or too big, after the boards that could still be read. */
+export async function* eachBoard(f: File): AsyncGenerator<FromFile> {
+  const read = (t: string): FromFile | undefined => {
     try {
       const j = JSON.parse(t);
-      return Array.isArray(j?.els) ? [j] : [];
+      return Array.isArray(j?.els) ? j : undefined;
     } catch {
-      return [];
+      return undefined;
     }
   };
-  try {
-    if (!/\.zip$/i.test(f.name) && !/zip/.test(f.type)) return f.size > ZIP_LIMITS.entry ? [] : read(await f.text());
-    if (f.size > ZIP_LIMITS.input) return [];
-    const board = (name: string) => /\.json$/i.test(name) && !name.startsWith('__MACOSX/');
-    const boards: ReturnType<typeof read> = [];
-    for await (const x of entries(await f.arrayBuffer(), board)) boards.push(...read(new TextDecoder().decode(x.data)));
-    return boards;
-  } catch {
-    return [];
+  if (!/\.zip$/i.test(f.name) && !/zip/.test(f.type)) {
+    const j = f.size > ZIP_LIMITS.entry ? undefined : read(await f.text());
+    if (j) yield j;
+    return;
+  }
+  const board = (name: string) => /\.json$/i.test(name) && !name.startsWith('__MACOSX/');
+  for await (const x of entries(f, board)) {
+    const j = read(new TextDecoder().decode(x.data));
+    if (j) yield j;
   }
 }

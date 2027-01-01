@@ -2,6 +2,16 @@
 
 What is new for people who run or use the board. The newest version is on top. Before an update make a backup: `./deploy/backup.sh`.
 
+## 1.0.2 (1 January 2027)
+
+Fixes after a second review. **If you run your own server, update it.**
+
+- **Memory and speed:** adding and deleting very many elements, or asking an agent to place things in a huge crowded frame, can no longer fill the memory of the server or hold it up.
+- **After a crash or with a full disk:** the answers to a question stay until the result is saved; a board with unsaved changes does not go to the bin; a private note keeps its author; programs that use the API are told to read the board again when its last changes were lost.
+- **Private writing:** a guest who signs in during it keeps their notes. An agent's proposal that touches somebody else's private note is accepted only by its author or the host, as a whole.
+- **Large backups:** a `.zip` with all boards can now be read back up to about 4 GB, one board at a time. When some boards cannot be read, the others still come in, and you see which did not.
+- **Smaller ones:** a short answer fits in a long comment thread on a nearly full board; an agent whose owner may now only look stops writing comments; when one of many invitations cannot be made, you still see what happened with the rest.
+
 ## 1.0.1 (1 January 2027)
 
 Fixes after a security review of the public version. **If you run your own server, update it.** Nothing changes in how you use the board.

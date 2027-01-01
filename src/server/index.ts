@@ -22,6 +22,7 @@ import {
   resetPath,
   roleOf,
   whoFrom,
+  becomes,
 } from './auth';
 import { passOn } from './accounts';
 import { askWindow } from './emoji';
@@ -172,6 +173,7 @@ if (env.local)
     (host) => listen(host, port),
     () => stop(),
   );
+becomes.fn = (board, guest, uid) => room(board).becomes(guest, uid);
 called.fn = (r, t, m) => {
   if (!standing(r, t, m) && !mentioned(r.id, t, m)) notify(r.id, t, m);
 };

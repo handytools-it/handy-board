@@ -349,6 +349,10 @@ export function mountApi(app: Hono) {
   });
   app.delete('/api/boards/:id', (c) => {
     const { id } = chief(c);
+    // closing a board throws away what is only in memory, so it is written down first
+    const r = openRoom(id);
+    r?.save();
+    if (r?.dirty) throw new Fail('not_saved', 503);
     closeRoom(id);
     run('UPDATE boards SET deleted=? WHERE id=?', Date.now(), id);
     recheckBoard(id);

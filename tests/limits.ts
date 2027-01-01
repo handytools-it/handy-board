@@ -10,7 +10,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { putEl } from '../src/shared/ops';
 import { ZipFile } from '../src/server/zip';
-import { boardsIn, inflate, unzip, ZIP_LIMITS } from '../src/client/zip';
+import { eachBoard, inflate, unzip, ZIP_LIMITS } from '../src/client/zip';
 import { deflateRawSync } from 'node:zlib';
 import { portOf } from './ports';
 
@@ -45,6 +45,8 @@ if (process.argv[2] === '--claim') {
   const { setHost, passOf } = await import('../src/server/door');
   const { room, shut } = await import('../src/server/rooms');
   const { FULL, postComment, TOOLS } = await import('../src/server/tools');
+  const { metaMap } = await import('../src/shared/ops');
+  const patchMeta = (d: Parameters<typeof metaMap>[0]) => metaMap(d).set('title', 'Written later');
   const app = new Hono();
   mountApi(app);
   mountMcp(app);
@@ -183,6 +185,24 @@ if (process.argv[2] === '--claim') {
     q.finish();
     assert.equal((await q.response).status, 401);
     assert.equal(one('SELECT name FROM users WHERE id=?', 'expires1').name, 'expires1');
+  });
+  await check('a board that cannot be written down does not go to the bin with its changes', async () => {
+    const id = createBoard(owner, 'Not saved');
+    const r = room(id);
+    r.doc.transact(() => patchMeta(r.doc), 'server');
+    db.exec("CREATE TRIGGER full_disk BEFORE UPDATE OF doc ON boards BEGIN SELECT RAISE(ABORT,'disk'); END");
+    const err = console.error;
+    console.error = () => {};
+    const no = await ask('DELETE', '/api/boards/' + id, undefined, own);
+    console.error = err;
+    db.exec('DROP TRIGGER full_disk');
+    assert.equal(no.s, 503);
+    assert.equal(no.j.error, 'not_saved');
+    assert.equal(one('SELECT deleted FROM boards WHERE id=?', id).deleted, null);
+    assert.equal(room(id), r);
+    assert.equal((await ask('DELETE', '/api/boards/' + id, undefined, own)).s, 200);
+    assert.equal((await ask('POST', '/api/boards/' + id + '/untrash', {}, own)).s, 200);
+    assert.equal(room(id).meta().title, 'Written later');
   });
   await check('REST reopens the token after reading, preserving token and not_found errors', async () => {
     for (const expire of [false, true]) {
@@ -325,6 +345,11 @@ if (process.argv[2] === '--claim') {
     assert.equal(one('SELECT count(*) n FROM boards WHERE owner_id=?', 'demo0001').n, 12);
     assert.throws(() => createBoard('demo0001', 'Direct'), /demo_limit/);
   });
+  const boardsIn = async (f: File) => {
+    const l = [];
+    for await (const b of eachBoard(f)) l.push(b);
+    return l;
+  };
   function zipFile(entries: [string, Buffer][]) {
     const file = path.join(data, 'test.zip'),
       z = new ZipFile(file);
@@ -389,7 +414,7 @@ if (process.argv[2] === '--claim') {
               p = v.getUint32(bad.byteLength - 6, true);
             v.setUint32(p + field, v.getUint32(p + field, true) - 1, true);
             await assert.rejects(unzip(bad));
-            assert.deepEqual(await boardsIn(new File([bad], 'bad.zip')), []);
+            await assert.rejects(boardsIn(new File([bad], 'bad.zip')));
           }
         }
       } finally {
@@ -398,6 +423,24 @@ if (process.argv[2] === '--claim') {
       assert.throws(() => inflate(deflateRawSync(content), ZIP_LIMITS.entry + 1));
     },
   );
+  await check('a copy of all boards is read one board at a time, and only the part that is needed', async () => {
+    const f = new File(
+      [
+        zipFile([
+          ['a.json', Buffer.from('{"title":"A","els":[]}')],
+          ['b.json', Buffer.from('{"title":"B","els":[]}')],
+        ]),
+      ],
+      'all.zip',
+    );
+    f.arrayBuffer = () => Promise.reject(new Error('the whole file was read'));
+    const it = eachBoard(f);
+    assert.equal((await it.next()).value?.title, 'A');
+    assert.equal((await it.next()).value?.title, 'B');
+    assert.ok((await it.next()).done);
+    // what the program can write (up to 0xf0000000 bytes) may also be read
+    assert.ok(ZIP_LIMITS.input > 0xf0000000);
+  });
   await check('non-JSON entries are skipped before decompression, and oversized streams are cancelled', async () => {
     const buf = zipFile([['ignored.bin', Buffer.from('not JSON')]]);
     const native = globalThis.DecompressionStream;

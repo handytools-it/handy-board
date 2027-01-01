@@ -1055,8 +1055,10 @@ await check(
     assert.equal((await call('POST', '/api/boards', { title: 'Back', els: j.els, files: j.files }, own)).s, 200);
   },
 );
-srv.kill();
-await sleep(300);
+await new Promise((r) => {
+  srv.once('exit', r);
+  srv.kill();
+});
 await check('the tables hold no names, and a board removed for good leaves nothing', () => {
   const d = new DatabaseSync(path.join(data, 'board.db'));
   d.exec('PRAGMA foreign_keys=ON');

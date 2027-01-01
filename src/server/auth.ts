@@ -336,7 +336,14 @@ const signedIn = (board: string, hash: string, guest: string, uid: string) => {
     run('UPDATE OR IGNORE hosts SET who=? WHERE board_id=? AND who=?', uid, board, guest);
     run('DELETE FROM hosts WHERE board_id=? AND who=?', board, guest);
   }
+  try {
+    becomes.fn?.(board, guest, uid);
+  } catch (e) {
+    console.error('signed in', e);
+  }
 };
+/** Set once at start: the open board learns that a guest is an account now. */
+export const becomes: { fn?: (board: string, guest: string, uid: string) => void } = {};
 export function whoFrom(cookies: (n: string) => string | undefined, board?: string): Who | null {
   const u = userBy(cookies(COOKIE));
   const asUser: Who | null = u ? { id: u.id, name: u.name, user: u } : null;

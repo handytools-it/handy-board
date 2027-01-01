@@ -210,6 +210,11 @@ const MSG: Record<string, () => string> = {
       'No votes left. Take one back to vote differently.',
     ),
   closed: () => L('Głosowanie jest zakończone.', 'The vote is closed.'),
+  not_saved: () =>
+    L(
+      'Serwer nie może teraz zapisać tej tablicy, więc została na swoim miejscu. Spróbuj za chwilę.',
+      'The server cannot save this board right now, so it stayed where it was. Try again in a moment.',
+    ),
   ask_closed: () => L('To pytanie nie jest teraz otwarte.', 'This question is not open now.'),
   ask_open: () => L('To pytanie jest już otwarte.', 'This question is already open.'),
   ask_empty: () =>

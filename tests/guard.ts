@@ -19,7 +19,9 @@ process.env.DATA_DIR = data;
 process.env.SETUP_TOKEN = 't';
 const { db, run } = await import('../src/server/db');
 const { Room, initialDoc } = await import('../src/server/rooms');
-const { leadOps } = await import('../src/server/tools');
+const { leadOps, postComment } = await import('../src/server/tools');
+const { cursor, revs, since } = await import('../src/server/journal');
+const { answerAsk, showAsk, startAsk } = await import('../src/server/ask');
 run(
   'INSERT INTO users(id,email,name,pass,admin,created) VALUES(?,?,?,?,?,?)',
   'host',
@@ -246,6 +248,7 @@ try {
   assert.equal(p.els().get('other')?.uid, 'bob');
   elsMap(author.doc).delete('other');
   assert.equal(p.els().get('other')?.text, 'other');
+  (p as any).opened = 0; // long after the server started
   putEl(author.doc, note('signed', { uid: 'bob', pv: 'round' }));
   assert.equal(p.els().get('signed')?.uid, 'alice');
   assert.equal(p.els().get('signed')?.pv, 'round');
@@ -316,6 +319,120 @@ try {
   assert.equal(ordinary.els().get('shared')?.uid, 'bob');
   history.destroy();
   console.log('  ok  author undo, version restore and ordinary undo preserve authorship');
+
+  // ---- after a crash the other tab may be the first to bring back a private note: it stays its author's
+  const c1 = board('crash', [note('plain')]);
+  c1.doc.transact(() => metaMap(c1.doc).set('priv', { id: 'round' }), 'server');
+  c1.save();
+  const ann = new Tab(c1, 'ann'),
+    ben = new Tab(c1, 'ben');
+  putEl(ben.doc, note('bens', { uid: 'ben', pv: 'round', text: 'written just before' }));
+  ann.take();
+  const c2 = new Room('crash'); // nothing was written down in between
+  rooms.push(c2);
+  assert.equal(c2.els().has('bens'), false);
+  for (const t of [ann, ben]) {
+    t.ws = new Sock();
+    t.r = c2;
+    t.connect();
+    t.take();
+  }
+  assert.equal(c2.els().get('bens')?.uid, 'ben');
+  assert.equal(c2.els().get('bens')?.pv, 'round');
+  patchEl(ben.doc, 'bens', { text: 'and still mine' });
+  patchEl(ann.doc, 'bens', { text: 'not hers' });
+  assert.equal(c2.els().get('bens')?.text, 'and still mine');
+  // a deleted private note is not written again in its author's name
+  elsMap(ben.doc).delete('bens');
+  ann.take();
+  putEl(ann.doc, note('bens', { uid: 'ben', pv: 'round', text: 'forged' }));
+  assert.equal(c2.els().has('bens'), false);
+  console.log('  ok  a private note keeps its author after a crash and after it was deleted');
+
+  // ---- a guest who signs in during the round keeps what they wrote
+  const g = board('guest', []);
+  g.doc.transact(() => metaMap(g.doc).set('priv', { id: 'round' }), 'server');
+  const before1 = new Tab(g, 'guest-1');
+  putEl(before1.doc, note('g1', { uid: 'guest-1', pv: 'round' }));
+  g.becomes('guest-1', 'account-1');
+  const after1 = new Tab(g, 'account-1');
+  patchEl(after1.doc, 'g1', { text: 'signed in' });
+  assert.equal(g.els().get('g1')?.text, 'signed in');
+  assert.equal(g.els().get('g1')?.uid, 'account-1');
+  console.log('  ok  a guest who signs in keeps their private notes');
+
+  // ---- adding and deleting without end does not fill the memory
+  const f = board('memory', []);
+  f.doc.transact(() => metaMap(f.doc).set('priv', { id: 'round' }), 'server');
+  const busy = new Tab(f, 'busy');
+  const many = Array.from({ length: 7000 }, (_, i) => 'x' + i);
+  busy.doc.transact(() => many.forEach((i) => putEl(busy.doc, note(i, { uid: 'busy', pv: 'round', hid: true }))));
+  busy.doc.transact(() => many.forEach((i) => elsMap(busy.doc).delete(i)));
+  assert.equal(f.els().size, 0);
+  const held = f as unknown as Record<string, Map<string, unknown>>;
+  assert.equal(held.privates.size, 0);
+  for (const k of ['authors', 'hids', 'gone']) assert.ok(held[k].size <= 5000, `${k}: ${held[k].size}`);
+  console.log('  ok  deleted elements are not remembered without end');
+
+  // ---- a short answer in a long thread counts as a short one
+  const th = board('thread', [note('plain')]);
+  let id = postComment(th, { id: 'ann', name: 'Ann' }, { text: 'x'.repeat(4000) }).id;
+  for (let i = 0; i < 5; i++)
+    id = postComment(th, { id: 'ann', name: 'Ann' }, { thread: id, text: 'x'.repeat(4000) }).id;
+  (th as unknown as { most: number }).most = Y.encodeStateAsUpdate(th.doc).length + 1000;
+  assert.equal(postComment(th, { id: 'ann', name: 'Ann' }, { thread: id, text: 'yes' }).msgs.length, 7);
+  assert.throws(() => postComment(th, { id: 'ann', name: 'Ann' }, { text: 'x'.repeat(4000) }));
+  console.log('  ok  the size of a board counts what a comment adds');
+
+  // ---- the journal is written at once, the content a moment later: after a crash in between, old cursors are not trusted
+  const j1 = board('journal', [note('kept')]);
+  j1.doc.transact(() => patchEl(j1.doc, 'kept', { text: 'saved' }), 'server');
+  j1.save();
+  const safe = cursor('journal');
+  const calm = new Room('journal');
+  rooms.push(calm);
+  assert.equal(cursor('journal'), safe, 'opening a board that was saved changes nothing');
+  assert.equal(since('journal', safe, 10).reset, false);
+  calm.doc.transact(() => {
+    patchEl(calm.doc, 'kept', { text: 'lost' });
+    putEl(calm.doc, note('lost'));
+  }, 'server');
+  const told = calm.journal.flush();
+  assert.ok(told > safe);
+  const back = new Room('journal');
+  rooms.push(back);
+  assert.equal(back.els().get('kept')?.text, 'saved');
+  assert.equal(since('journal', told, 10).reset, true);
+  assert.ok(revs('journal').get('kept')! > told);
+  assert.equal(revs('journal').has('lost'), false);
+  assert.equal(since('journal', cursor('journal'), 10).reset, false);
+  back.dirty = calm.dirty = j1.dirty = false;
+  console.log('  ok  cursors from before a crash ask for the whole board');
+
+  // ---- showing the answers: the result is written down before the answers go
+  const ask = (id: string) =>
+    note(id, { t: 'ask', text: 'Which?', opts: ['a', 'b'], kind: 'choice' } as unknown as Partial<El>);
+  const q = board('ask', [ask('q1'), ask('q2')]);
+  for (const k of ['q1', 'q2']) {
+    startAsk(q, k, 'host');
+    answerAsk(q, k, 'ann', 0);
+  }
+  const answers = (el: string) =>
+    db.prepare('SELECT count(*) n FROM ask_answers WHERE board_id=? AND el=?').get('ask', el) as { n: number };
+  showAsk(q, 'q1', 'host', 'owner');
+  assert.equal(answers('q1').n, 0);
+  const after = new Room('ask');
+  rooms.push(after);
+  assert.equal(after.els().get('q1')?.st, 'done');
+  db.exec("CREATE TRIGGER full_disk BEFORE UPDATE OF doc ON boards BEGIN SELECT RAISE(ABORT,'disk'); END");
+  const err = console.error;
+  console.error = () => {};
+  showAsk(q, 'q2', 'host', 'owner');
+  console.error = err;
+  assert.equal(answers('q2').n, 1, 'answers stay while the result cannot be written');
+  db.exec('DROP TRIGGER full_disk');
+  q.save();
+  console.log('  ok  a question never loses both the answers and the result');
 } finally {
   for (const t of tabs) {
     t.ws.close();

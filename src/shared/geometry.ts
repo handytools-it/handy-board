@@ -27,6 +27,25 @@ export const rot = (p: Pt, c: Pt, deg = 0): Pt => {
 export const center = (b: Box): Pt => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 export const overlaps = (a: Box, b: Box, pad = 0) =>
   a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
+/** How many comparisons one search for a place may take: a huge, crowded frame must not keep the server busy. */
+const LOOKS = 200e3;
+/** The first place for a w×h box on a grid inside `a`, row by row, at least `pad` away from what is there; nothing when it is full or the search got too long. A place that is taken is passed in one step, and so is a full row. */
+export function gridSpot(w: number, h: number, taken: Box[], a: Box, step: number, pad: number): Pt | null {
+  const close = taken.filter((b) => overlaps(b, a, pad));
+  let left = LOOKS;
+  for (let y = a.y; y + h <= a.y + a.h && left > 0;) {
+    let below = Infinity;
+    for (let x = a.x; x + w <= a.x + a.w && left > 0;) {
+      const hit = close.find((b) => (left--, overlaps(b, { x, y, w, h }, pad)));
+      if (!hit) return { x, y };
+      below = Math.min(below, hit.y + hit.h + pad);
+      x = Math.max(x + step, a.x + Math.ceil((hit.x + hit.w + pad - a.x) / step) * step);
+    }
+    if (below === Infinity) return null;
+    y = Math.max(y + step, a.y + Math.ceil((below - a.y) / step) * step);
+  }
+  return null;
+}
 export const inside = (p: Pt, b: Box, pad = 0) =>
   p.x >= b.x - pad && p.x <= b.x + b.w + pad && p.y >= b.y - pad && p.y <= b.y + b.h + pad;
 export const contains = (outer: Box, inner: Box) =>

@@ -28,7 +28,7 @@ import { MoveDialog, NewSpace, SpacePeople, type Space } from './Spaces';
 import { take, TryNote } from '../try/ui';
 import { anyWay, WaysDialog } from '../Ways';
 import { LangPick } from './Lang';
-import { boardsIn } from '../zip';
+import { eachBoard, type FromFile } from '../zip';
 import { hostMode, showFolder, useHosting, type Hosting } from '../local';
 import { HostPill } from '../board/Host';
 import { memo } from '../memo';
@@ -205,20 +205,16 @@ export function Home({ me, open, reload }: { me: Me; open: (id: string) => void;
     }
   };
   const imp = async (fs: File[]) => {
-    const l: Awaited<ReturnType<typeof boardsIn>> = [];
-    for (const f of fs) l.push(...(await boardsIn(f)));
-    if (!l.length)
-      return toast(L('To nie jest plik tablicy (.handyboard.json).', 'This is not a board file (.handyboard.json).'));
     // a copy made by the app also carries comments and the plan of the workshop
     const more = (j: object) => ({
       comments: (j as { comments?: unknown }).comments,
       plan: (j as { plan?: unknown }).plan,
     });
-    if (l.length === 1)
-      return make({ title: l[0].title, els: l[0].els, files: l[0].files, askRight: l[0].askRight, ...more(l[0]) });
-    let n = 0;
+    // one board is held in memory at a time: a copy of all boards can be larger than what a browser may use
+    let first: FromFile | undefined,
+      n = 0;
     const not: string[] = [];
-    for (const j of l)
+    const send = async (j: FromFile) => {
       try {
         await api('/boards', {
           body: {
@@ -235,6 +231,26 @@ export function Home({ me, open, reload }: { me: Me; open: (id: string) => void;
       } catch (e) {
         not.push(`${j.title || '?'}: ${(e as Error).message}`);
       }
+    };
+    for (const f of fs)
+      try {
+        for await (const j of eachBoard(f)) {
+          if (!first && !n && !not.length) {
+            first = j;
+            continue;
+          }
+          if (first) await send(first);
+          first = undefined;
+          await send(j);
+        }
+      } catch {
+        not.push(`${f.name}: ${L('plik jest uszkodzony albo za duży', 'the file is damaged or too large')}`);
+      }
+    if (!first && !n && !not.length)
+      return toast(L('To nie jest plik tablicy (.handyboard.json).', 'This is not a board file (.handyboard.json).'));
+    if (first && !not.length)
+      return make({ title: first.title, els: first.els, files: first.files, askRight: first.askRight, ...more(first) });
+    if (first) await send(first);
     if (n) toast(L(`Wczytane tablice: ${n}.`, `Boards imported: ${n}.`));
     if (not.length)
       toast(

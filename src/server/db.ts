@@ -105,6 +105,7 @@ const lacks = (t: string, col: string) =>
     .prepare(`PRAGMA table_info(${t})`)
     .all()
     .some((c: any) => c.name === col);
+if (lacks('boards', 'jdoc')) db.exec('ALTER TABLE boards ADD COLUMN jdoc INT');
 if (lacks('invites', 'mail'))
   db.exec('ALTER TABLE invites ADD COLUMN mail TEXT; ALTER TABLE invites ADD COLUMN tail TEXT');
 if (lacks('users', 'totp'))

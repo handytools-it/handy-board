@@ -34,7 +34,7 @@ import { LIVE, idle, liveMessage, readLive } from '../shared/live';
 import { PROTO, PING } from '../shared/proto';
 import type { Get } from '../shared/geometry';
 import { WALL, coverOf, held, hiddenIds, underCover } from '../shared/layout';
-import { Journal } from './journal';
+import { agree, Journal } from './journal';
 import { DEMO_HOST, DEMO_MAIL } from './auth';
 import { env } from './env';
 import { seen } from './awake';
@@ -77,6 +77,9 @@ const NOTHING = Y.encodeStateAsUpdate(new Y.Doc());
 const PONG = new Uint8Array([PING]);
 /** The level of packing for what is made while people wait or work (measured on a board of 5 MB: 20 to 30 ms instead of 110 to 150). */
 const QUICK = 1;
+/** How many deleted elements a room remembers, and how long after it was opened a tab may still bring back private notes of others that the server had not written down. */
+const GONE = 5000,
+  RETURN = 2 * 60e3;
 /** The program is closing: connections are cut, and whatever still changes a board is written at once. */
 let closing = false;
 const BEFORE = 'przed przywróceniem / before restore';
@@ -229,7 +232,7 @@ export class Room {
   }
   private privateId?: string;
   private authors = new Map<string, string>();
-  /** Kept after deletion as well, so undo cannot change the author of a private entry. */
+  /** Private entries that are on the board now. What a deleted one said is not remembered; `authors` still knows whose it was. */
   private privates = new Map<string, Record<string, unknown>>();
   private privateOf(id: string) {
     const e = this.privates.get(id);
@@ -254,6 +257,20 @@ export class Room {
   }
   /** Reactions carry names, so only the server writes them. Remembered after a deletion too, for the same reason. */
   private rxs = new Map<string, unknown>();
+  /** Deleted elements that are still remembered, oldest first. Only so many: somebody who adds and deletes without end must not fill the memory of the server. */
+  private gone = new Set<string>();
+  private forget(id: string) {
+    this.privates.delete(id);
+    this.gone.delete(id);
+    this.gone.add(id);
+    if (this.gone.size <= GONE) return;
+    const [old] = this.gone;
+    this.gone.delete(old);
+    if (elsMap(this.doc).has(old)) return;
+    for (const m of [this.authors, this.hids, this.rxs, this.asks]) m.delete(old);
+    this.owned.delete(old);
+  }
+  private opened = Date.now();
   constructor(public id: string) {
     const q =
       'SELECT b.doc,b.title,b.epoch,b.owner_id,b.updated,u.email FROM boards b LEFT JOIN users u ON u.id=b.owner_id WHERE b.id=?';
@@ -293,6 +310,7 @@ export class Room {
       if (held(e)) this.kept.set(e.id, (elsMap(this.doc).get(e.id) as Y.Map<unknown>).toJSON());
     }
     this.aware.setLocalState(null);
+    agree(id, (k) => elsMap(this.doc).has(k));
     this.journal = new Journal(id, elsMap(this.doc));
     // a change to a question that did not come from the server keeps the server's state, and the options people are answering to.
     // From somebody who does not lead, a question also keeps its words and stays a question, a new question does not stay, and nothing is covered, revealed, or locked for the owner. A covered frame or table, what lies on it, and what the owner locked stay as they are.
@@ -349,14 +367,25 @@ export class Room {
           if (now && held(now as unknown as El)) this.kept.set(k, now);
           else this.kept.delete(k);
         }
-        if (!(raw instanceof Y.Map)) continue;
+        if (!(raw instanceof Y.Map)) {
+          this.forget(k);
+          continue;
+        }
         const p: Record<string, unknown> = {},
           odd = new Set<string>();
         if (low) {
           // who wrote an element stays as it was; on a new one it is whoever sends it, when the note is private. An ordinary note may come back signed by somebody else: an undo after the server started again
+          // (and a private one right after the server started again: what it had not written down yet comes back from any tab that received it, not only from the author's)
+          const mine = raw.get('uid') === tr.origin.who,
+            round = !!this.privateId && raw.get('pv') === this.privateId,
+            returned = born.has(k) && !this.authors.has(k) && Date.now() - this.opened < RETURN;
+          if (born.has(k) && round && !mine && this.authors.has(k) && this.authors.get(k) !== tr.origin.who) {
+            // a deleted private note of somebody else is not written again in their name
+            drop.push(k);
+            continue;
+          }
           if (born.has(k) && !this.authors.has(k)) {
-            if (this.privateId && raw.get('pv') === this.privateId && raw.get('uid') !== tr.origin.who)
-              p.uid = tr.origin.who;
+            if (round && !mine && !returned) p.uid = tr.origin.who;
           } else if (raw.get('uid') !== this.authors.get(k) && raw.get('uid') !== tr.origin.who)
             p.uid = this.authors.get(k) ?? null;
           if (foreign) {
@@ -365,14 +394,7 @@ export class Room {
               if (f !== 'id' && !PRIVATE_FREE.has(f) && (nested(raw.get(f), f) || !same(now[f], secret[f])))
                 p[f] = secret[f] ?? null;
           } else if (secret && raw.get('uid') !== secret.uid) p.uid = secret.uid;
-          if (
-            !secret &&
-            p.uid !== tr.origin.who &&
-            this.privateId &&
-            raw.get('pv') === this.privateId &&
-            raw.get('uid') !== tr.origin.who
-          )
-            p.pv = null;
+          if (!secret && p.uid !== tr.origin.who && round && !mine && !returned) p.pv = null;
         }
         if (web) {
           raw.forEach((v, f) => {
@@ -491,6 +513,8 @@ export class Room {
         this.tail.push(u);
         this.tailBytes += u.length;
       }
+      // what people send is counted when it comes in; this is what the server, the tools and the API write
+      if (!browser(origin)) this.grown += u.length;
       this.changed();
       if (this.held) {
         this.held.push(u);
@@ -728,9 +752,10 @@ export class Room {
     this.grown = 0;
     return over();
   }
-  /** What the server itself adds counts as well, without measuring the whole board each time. */
-  adds(n: number) {
-    this.grown += n;
+  /** A guest signed in during private writing: what they wrote in this round is theirs under the account too. */
+  becomes(guest: string, uid: string) {
+    const l = this.privateId ? [...this.els().values()].filter((e) => e.uid === guest && e.pv === this.privateId) : [];
+    if (l.length) this.doc.transact(() => l.forEach((e) => patchEl(this.doc, e.id, { uid })), 'server');
   }
   json(o: any, to?: Conn) {
     const e = enc.createEncoder();
@@ -786,7 +811,9 @@ export class Room {
     try {
       const title = this.meta().title.trim() || 'Untitled';
       const now = Y.encodeStateAsUpdate(this.doc);
-      run('UPDATE boards SET doc=?, title=?, updated=? WHERE id=?', now, title, Date.now(), this.id);
+      // jdoc says which changes of the journal this content holds
+      this.journal.flush();
+      run('UPDATE boards SET doc=?, title=?, updated=?, jdoc=jseq WHERE id=?', now, title, Date.now(), this.id);
       this.dirty = false;
       this.fresh = true;
       this.first = 0;
@@ -1380,6 +1407,7 @@ export class Room {
     );
     if (n)
       try {
+        this.journal.flush(); // it has a transaction of its own, so it goes first
         tx(() => {
           this.save();
           if (!this.dirty)

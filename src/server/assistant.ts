@@ -472,7 +472,8 @@ export function standing(r: Room, t: Thread, m: Msg): boolean {
   const n = hit.en ? hit.role.en : hit.role.pl;
   const name = n[0].toUpperCase() + n.slice(1) + ' (AI)';
   const say = (text: string) => {
-    if (!userRole(a.user_id, r.id)) return;
+    /* rights went away or became smaller meanwhile: nothing more is said in this person's name */
+    if (roleRank[userRole(a.user_id, r.id) ?? 'view'] < roleRank.comment) return;
     try {
       postComment(r, { id: a.user_id, name, agent: true }, { thread: t.id, text: text.slice(0, 4000) });
     } catch (e) {
@@ -538,8 +539,7 @@ async function answer(
   show();
   try {
     const text = await converse(p, system, turns, actor, r.id, AbortSignal.timeout(120e3), show);
-    if (!userRole(a.user_id, r.id)) return;
-    /* access went away meanwhile: nothing more is said in this person's name */ say(text || 'Gotowe. / Done.');
+    say(text || 'Gotowe. / Done.');
   } catch (e: any) {
     if (e?.name === 'TimeoutError' || e?.name === 'AbortError')
       say('To trwało za długo. Spróbuj jeszcze raz. / This took too long. Try again.');

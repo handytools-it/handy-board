@@ -143,7 +143,9 @@ export function showAsk(r: Room, id: string, who: string, role: Role) {
     ),
     right: right.length ? right : undefined,
   });
-  run('DELETE FROM ask_answers WHERE board_id=? AND el=?', r.id, id); // the result is on the board now; who answered what is not kept any longer
+  // the result has to be written down before the answers go, or a crash in between would lose both. When writing fails, tidyAsk() takes them away later
+  r.save();
+  if (!r.dirty) run('DELETE FROM ask_answers WHERE board_id=? AND el=?', r.id, id); // who answered what is not kept any longer
 }
 /** Throws the answers away. `open`: starts the question again at once; otherwise it goes back to how it was before anybody opened it, so it can be changed. */
 export function againAsk(r: Room, id: string, who: string, role: Role, open = true) {

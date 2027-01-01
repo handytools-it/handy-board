@@ -1086,14 +1086,15 @@ export function mountAccounts(app: Hono, demo: { facts: () => unknown; over: (c:
         failed.push(m);
         continue;
       }
-      const t = make(m);
+      let t = '';
       try {
+        t = make(m);
         await send({ to: m, ...inviteMail(b.lang, u.name, `${o}/join#${t}`, names as string[]) });
         may(c, 'invite');
         run('DELETE FROM invites WHERE mail=? AND hash<>?', m, sha(t));
         /* only the newest letter to one address works */ sent.push(m);
       } catch {
-        run('DELETE FROM invites WHERE hash=?', sha(t));
+        if (t) run('DELETE FROM invites WHERE hash=?', sha(t));
         failed.push(m);
       }
     }
