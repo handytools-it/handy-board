@@ -224,6 +224,7 @@ if (process.argv[2] === '--claim') {
     }
     const t = auth('member01');
     run("INSERT INTO members(board_id,user_id,role) VALUES(?,?,'edit')", board, 'member01');
+    run('UPDATE boards SET agents=1 WHERE id=?', board); // the token of a member works only with the owner's yes (who-can.ts)
     const p = pending('PUT', `/api/v1/boards/${board}/sync`, { source: 'test', elements: [] }, '', t.token);
     await p.read;
     run('DELETE FROM members WHERE board_id=? AND user_id=?', board, 'member01');
