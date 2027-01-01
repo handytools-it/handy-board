@@ -87,6 +87,7 @@ Why this shape. `boards.owner_id` is `NOT NULL` with a foreign key, and SQLite c
 ## Agents, tokens, webhooks
 
 - A token is its person. A token "for all boards" reaches the boards of the spaces its person is in, and stops reaching them when the person leaves. The same holds for a webhook for all boards. This follows what tokens already did when a person was added to one more board. A token for one board never learns that the board lies in a space.
+- On a board the person does not manage, their tokens, agents, webhooks and the assistant work only after whoever manages it has switched on **Others may use their own AI** under **Share**. Putting a board into a space, or taking it out, switches this off again.
 - `GET /api/v1/spaces` lists the spaces of the person. `POST /api/v1/boards` and the tool `create_board` take `space`. `GET /api/v1/boards` and `GET /api/v1/boards/{id}` answer `space` (`{ id, name }` or `null`).
 - A comment on a covered element is sent to a webhook only when its person may see covered things on that board (edits it).
 - The list of a person's tokens and webhooks shows the name of a board only while the person can open it.

@@ -70,7 +70,7 @@ export function FramesPanel({ E, onClose }: { E: Engine; onClose: () => void }) 
       <div className="fbar">
         <button className="btn" disabled={!E.slides().length} onClick={() => E.slide(0)}>
           <Presentation size={17} />
-          {L('Prezentuj', 'Present')}
+          {E.leads() ? L('Prezentuj', 'Present') : L('Pokaz slajdów u mnie', 'Slides on my screen')}
         </button>
         {edit && (
           <button

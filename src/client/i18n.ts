@@ -3,6 +3,7 @@
 import { within } from './within';
 import { type Args, type LangFile, lookUp, pluralIn } from '../shared/lang';
 import { memo } from './memo';
+import { patient } from './patient';
 
 /** Languages that come with the app, for choosing one on the first visit. Languages added on a server are picked by hand. */
 const OURS = ['pl', 'en', 'de', 'es', 'fr', 'pt-BR'];
@@ -43,7 +44,7 @@ let file: LangFile | undefined;
 /* The texts have to be here before anything is drawn. When they do not come, the app speaks English. */
 if (want !== 'pl' && want !== 'en') {
   try {
-    const r = await fetch('/api/lang/' + want, { signal: within(8000) });
+    const r = await patient('/api/lang/' + want, { signal: within(8000) });
     if (r.ok) file = await r.json();
   } catch {
     /* English then */

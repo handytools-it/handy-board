@@ -16,11 +16,13 @@ import {
   doorOn,
   guestsOf,
   banned,
+  agentsOn,
   dropHosts,
   knock,
   letBack,
   onDoor,
   passOf,
+  setAgents,
   setDoor,
   setPass,
   showOut,
@@ -452,6 +454,7 @@ export function mountApi(app: Hono) {
           ? guestsOf(id).map((g) => ({ ...g, here: [...(openRoom(id)?.conns ?? [])].some((x) => x.who === g.id) }))
           : [],
       door: doorOn(id),
+      agents: agentsOn(id),
       pass: role === 'owner' && !!passOf(id),
       waiting: role === 'owner' ? waitingOf(id) : [],
       banned: role === 'owner' ? bannedOf(id) : [],
@@ -582,6 +585,15 @@ export function mountApi(app: Hono) {
     setDoor(id, b.on);
     return c.json({ ok: true });
   });
+  /* only whoever manages the board, not a co-host: this decides which companies get to see what is on it */
+  app.post('/api/boards/:id/own-ai', async (c) => {
+    let { id } = chief(c);
+    const b = await body(c, z.object({ on: z.boolean() }));
+    ({ id } = chief(c));
+    setAgents(id, b.on);
+    recheckBoard(id);
+    return c.json({ ok: true });
+  });
   app.post('/api/boards/:id/pass', async (c) => {
     let { id, w } = need(c, 'owner');
     const b = await body(c, z.object({ password: z.string().trim().min(4).max(100).nullable() }));
@@ -627,7 +639,8 @@ export function mountApi(app: Hono) {
     if (isDemo(w.user)) throw new Fail('demo_link', 403);
     if (spaceOf(id)) throw new Fail('space_board');
     if (!one('SELECT 1 FROM members WHERE board_id=? AND user_id=?', id, b.id)) throw new Fail('not_member');
-    run('UPDATE boards SET owner_id=? WHERE id=?', b.id, id);
+    /* whether others may bring their own AI is for the new owner to say */
+    run('UPDATE boards SET owner_id=?, agents=0 WHERE id=?', b.id, id);
     run('DELETE FROM members WHERE board_id=? AND user_id=?', id, b.id);
     run(
       "INSERT INTO members(board_id,user_id,role) VALUES(?,?,'edit') ON CONFLICT DO UPDATE SET role='edit'",

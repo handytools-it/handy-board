@@ -3,7 +3,7 @@
 import type { Hono } from 'hono';
 import * as z from 'zod';
 import { all, one, run } from './db';
-import { limited, secretToken, sha, userRole, who } from './auth';
+import { agentsOff, limited, secretToken, sha, userRole, who } from './auth';
 import { newId, type Msg, type Thread } from '../shared/types';
 import { onRecheck, openRoom, room } from './rooms';
 import type { Actor } from './tools';
@@ -284,7 +284,7 @@ export function mountTalk(app: Hono) {
     return !u
       ? { no: c.json({ error: 'login' }, 401) }
       : !userRole(u.id, b)
-        ? { no: c.json({ error: 'no_access' }, 403) }
+        ? { no: c.json({ error: agentsOff(u.id, b) ? 'agents_off' : 'no_access' }, 403) }
         : { u, b, s: seats.get(at(b, u.id)) };
   };
   app.get('/api/boards/:id/talk', (c) => {

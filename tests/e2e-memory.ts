@@ -214,7 +214,7 @@ try {
       if (hold) await new Promise<void>((y) => held.push(y));
       await r.continue().catch(() => {});
     });
-    // one that was looked at long ago, and whose small copy never came, because it was not on the screen when the board opened
+    // one that was looked at long ago: its small copy stands in, or a rough one where the small one never came or had to leave
     const of = (e: { src: string }) =>
       t.evaluate((s) => (window as any).handyPics(s), e.src) as Promise<{
         full: boolean;
@@ -225,9 +225,9 @@ try {
     if (!MEASURE)
       for (n = 0; n < N; n++) {
         const x = await of(photos[n]);
-        if (!x.full && x.rough) break;
+        if (!x.full && (x.rough || x.small)) break;
       }
-    assert.ok(n < N, 'a photo that was let go and left a rough copy');
+    assert.ok(n < N, 'a photo that was let go and left a copy');
     const e = photos[n];
     await st(t, `E.setCam(${e.x - 20}, ${e.y - 20}, ${Z})`);
     await frames(t, 2);
@@ -241,9 +241,9 @@ try {
       at1.slice(0, 3),
       colours[n],
     ]);
-    must(same(at0) && same(at1), 'a rough copy stands in for a photo that was let go: no grey place, no loading sign');
+    must(same(at0) && same(at1), 'a copy stands in for a photo that was let go: no grey place, no loading sign');
     must((came.get(e.src) ?? 0) === 1, 'the photo itself had left the memory');
-    if (!MEASURE) assert.deepEqual(await of(e), { full: false, small: true, rough: true });
+    if (!MEASURE) assert.partialDeepStrictEqual(await of(e), { full: false, small: true });
     hold = false;
     held.splice(0).forEach((f) => f());
     await t.unroute('**/f/**');
@@ -253,7 +253,7 @@ try {
       rough,
       sharp,
     ]);
-    if (!MEASURE) assert.deepEqual(await of(e), { full: true, small: true, rough: true });
+    if (!MEASURE) assert.partialDeepStrictEqual(await of(e), { full: true, small: true });
     ok('a photo that left the memory comes back into view without a blink, and then in full');
   }
 

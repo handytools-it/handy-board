@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
 import type { WebSocket } from 'ws';
+import { mayAgents } from './access';
 import { hostsOf, waitingOf } from './door';
 import * as Y from 'yjs';
 import * as sync from 'y-protocols/sync';
@@ -73,6 +74,9 @@ export const onRecheck = (f: (board?: string) => void) => {
 export const CROWD = 50;
 /** Above this many people what somebody drags is not shown on its way. The others see who is moving it, and get the result. */
 export const LIVELY = 20;
+/** How many pictures all the people of one board fetch at the same moment, together. Each gets an equal part, at least one and at most six (`atOnce` in the client's pics.ts). Whoever hosts from their own computer sends everything through one line: a free tunnel refuses what is above 200 requests, and when pictures take all the room, nobody gets in and whoever lost the connection does not come back (tests/entry.ts). */
+export const PICTURES = 80;
+export const picturesFor = (people: number) => Math.max(1, Math.min(6, Math.floor(PICTURES / Math.max(1, people))));
 const MSG = { sync: 0, aware: 1, live: LIVE, whole: 3, many: 4, json: 9 };
 const NOTHING = Y.encodeStateAsUpdate(new Y.Doc());
 const PONG = new Uint8Array([PING]);
@@ -568,15 +572,18 @@ export class Room {
         }, 'server');
     });
   }
-  /** What a browser may do to a change of an agent: accept or reject one that waits, take back one that was applied or accepted, clear away one that is over. It cannot make one, alter what one does, or leave anything but the reverse of the change for "Undo": that would run with the rights of whoever clicks it. A change that reaches into what only leaders do is decided by somebody who leads. */
+  /** What a browser may do to a change of an agent: accept or reject one that waits, take back one that was applied or accepted, clear away one that is over. It cannot make one, alter what one does, or leave anything but the reverse of the change for "Undo": that would run with the rights of whoever clicks it. A change that reaches into what only leaders do is decided by somebody who leads, and a guest decides about none. */
   private decided(raw: Change | undefined, old: Change | undefined, low: boolean, who = ''): boolean {
     const was = old && cleanChange(old, 'x');
     if (!was) return !raw;
-    if (!raw) return was.status !== 'pending';
+    /* somebody who came with a link and has no account takes part in the meeting and does not decide about the work of an agent, unless they co-host */ const guest =
+      low && !one('SELECT 1 FROM users WHERE id=?', who);
+    if (!raw) return was.status !== 'pending' && !guest;
     const now = cleanChange(raw, 'x');
     const core = (c: Change) => ({ ...c, status: '', inv: 0 }); // compared the way everybody reads them: a browser writes back the checked form
     if (!now || !same(core(now), core(was))) return false;
     if (now.status === was.status) return same(now.inv, was.inv);
+    if (guest) return false;
     if (was.status === 'pending' && now.status === 'rejected') return !now.inv;
     if (low && leadOnly([...now.ops, ...(now.inv ?? [])], (id) => this.asks.has(id) || this.leadHas(id))) return false;
     if (low && this.privateOps([...now.ops, ...(now.inv ?? [])], who)) return false;
@@ -713,11 +720,18 @@ export class Room {
   /** More people than anybody can follow by eye: cursors and marks of what others selected are left out, except for the person who presents or brings the others along. */
   crowd = false;
   still = false;
+  private pics = picturesFor(1);
   private calm?: NodeJS.Timeout;
   private count() {
     const on = this.conns.size > (this.crowd ? CROWD - 10 : CROWD);
     const still = this.conns.size > (this.still ? LIVELY - 4 : LIVELY);
-    if (on === this.crowd && still === this.still) return;
+    const pics = picturesFor(this.conns.size),
+      told = this.pics;
+    this.pics = pics;
+    if (on === this.crowd && still === this.still) {
+      if (pics !== told) this.json({ t: 'crowd', crowd: on, still, pics });
+      return;
+    }
     if (still && !this.still)
       for (const [i, l] of this.lives)
         if (l.d || l.p) {
@@ -732,7 +746,7 @@ export class Room {
     this.crowd = on;
     this.still = still;
     if (this.stirred.size) this.soon();
-    this.json({ t: 'crowd', crowd: on, still });
+    this.json({ t: 'crowd', crowd: on, still, pics });
   }
   private put(c: Conn, b: Uint8Array) {
     if (c.ws.readyState !== 1) return;
@@ -1068,13 +1082,23 @@ export class Room {
     this.count();
     ws.binaryType = 'nodebuffer';
     this.json(
-      { t: 'hello', role: c.last, now: Date.now(), epoch: this.epoch, crowd: this.crowd, still: this.still, v: PROTO },
+      {
+        t: 'hello',
+        role: c.last,
+        now: Date.now(),
+        epoch: this.epoch,
+        crowd: this.crowd,
+        still: this.still,
+        pics: this.pics,
+        v: PROTO,
+      },
       c,
     );
     const mv = moveNews();
     if (mv) this.json(mv, c);
     if (this.failedAt) this.json({ t: 'unsaved', on: true }, c);
     this.hosts(c);
+    this.ai(c);
     if (c.last === 'owner') this.door(c);
     let e = enc.createEncoder();
     if (whole) this.whole().forEach((b) => ws.send(b));
@@ -1191,6 +1215,10 @@ export class Room {
     if (to && !list.length) return;
     for (const c of to ? [to] : this.conns) this.json({ t: 'hosts', list }, c);
   }
+  /** Whether this person may bring their own AI: the window shows or hides it at once. */
+  private ai(to?: Conn) {
+    for (const c of to ? [to] : this.conns) this.json({ t: 'ai', on: mayAgents(c.who, this.id) }, c);
+  }
   door(to?: Conn) {
     const list = waitingOf(this.id);
     for (const c of to ? [to] : this.conns) if (c.last === 'owner') this.json({ t: 'door', list }, c);
@@ -1216,7 +1244,10 @@ export class Room {
   }
   /** Re-checks everybody's access after sharing changes. */
   recheck(tell = true) {
-    if (this.conns.size) this.hosts();
+    if (this.conns.size) {
+      this.hosts();
+      this.ai();
+    }
     for (const c of this.conns) {
       c.canAt = 0;
       const r = c.role();

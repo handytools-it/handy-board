@@ -142,6 +142,11 @@ try {
     assert.match(link, new RegExp(`^http://${s0.addresses[0].replace(/\./g, '\\.')}:${PORT}/b/${id}#k=`));
     await p.waitForSelector('button.share .hdot.t-ok');
     assert.match(await p.innerText('.hnotes'), /Zostaw ten program włączony[^]*Goście muszą być w tej samej sieci/);
+    assert.match(
+      await p.innerText('dialog:has(.ways)'),
+      /Działa dobrze do 40 osób naraz/,
+      'how many people it is good for',
+    );
     await shot(p, '04-udostepnij-siec');
     await audit(p, 'share: the local network');
     await p.click('.hlink .btn:has-text("Pokaż kod QR")');
@@ -556,6 +561,7 @@ try {
     return s.tunnelBy === 'Pinggy' && s.tunnelState === 'ready';
   }, 'Pinggy is ready');
   await p.waitForSelector('.hby:has-text("Ten tunel zamknie się o")');
+  assert.match(await p.innerText('.hways'), /Działa dobrze do 20 osób naraz/, 'fewer people through this one');
   await p.click('.hways .switch input');
   await until(async () => (await state()).auto === true, 'it will open with the program');
   await shot(p, '20-pinggy-z-listy');

@@ -319,7 +319,7 @@ button.lk:hover {
   gap: 1px;
   flex: none;
 }
-.home:hover svg:first-child {
+button.home:hover svg:first-child {
   transform: translateX(-2px);
 }
 .title {

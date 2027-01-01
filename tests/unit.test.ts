@@ -3488,3 +3488,40 @@ test('looking things up by place gives the same pairs and the same things at a p
   }
   assert.deepEqual(finder([]).at({ x: 0, y: 0 }), []);
 });
+test('a request refused by a full way in is asked again, later each time and not by everybody at once; a refusal of our own server is passed on', async () => {
+  const { patient, pause } = await import('../src/client/patient');
+  assert.deepEqual(
+    [0, 1, 2, 3, 9].map((n) => pause(n, null, 0.5)),
+    [500, 1000, 2000, 4000, 8000],
+  );
+  assert.equal(pause(0, '5', 0.5), 5500, 'what the answer asks for is kept');
+  assert.equal(pause(0, '9999', 0.5), 30500, 'within reason');
+  assert.equal(pause(0, 'Wed, 21 Oct 2026 07:28:00 GMT', 0.5), 500);
+  assert.ok(pause(3, null, 0) * 2 < pause(3, null, 1), 'people who were refused together come back apart');
+  const was = globalThis.fetch,
+    slow = globalThis.setTimeout;
+  let asked = 0,
+    answers: Response[] = [];
+  globalThis.fetch = (async () => (asked++, answers.shift() ?? new Response('{}', { status: 200 }))) as typeof fetch;
+  globalThis.setTimeout = ((f: () => void) => slow(f, 0)) as typeof setTimeout;
+  try {
+    answers = [new Response('error code: 429', { status: 429 }), new Response('', { status: 429 })];
+    assert.equal((await patient('/x')).status, 200);
+    assert.equal(asked, 3);
+    asked = 0;
+    answers = [Response.json({ error: 'slow_down' }, { status: 429 })];
+    assert.equal((await patient('/x')).status, 429);
+    assert.equal(asked, 1, 'our own "too often" is not asked again');
+    asked = 0;
+    answers = Array.from({ length: 50 }, () => new Response('', { status: 429 }));
+    assert.equal((await patient('/x')).status, 429);
+    assert.equal(asked, 8, 'and not for ever');
+    asked = 0;
+    answers = [new Response('', { status: 502 })];
+    assert.equal((await patient('/x')).status, 502);
+    assert.equal(asked, 1, 'what may have reached the board is not sent twice');
+  } finally {
+    globalThis.fetch = was;
+    globalThis.setTimeout = slow;
+  }
+});

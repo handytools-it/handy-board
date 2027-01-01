@@ -919,6 +919,31 @@ export function ShareDialog({ E, onClose }: { E: Engine; onClose: () => void }) 
               </li>
             ))}
           </ul>
+          {
+            /* the program for one computer has no other accounts */ d.canOwn && !loc && (
+              <label className="switch">
+                <input
+                  type="checkbox"
+                  checked={d.agents}
+                  onChange={async (e) => {
+                    await api(`/boards/${E.id}/own-ai`, { body: { on: e.target.checked } }).catch((x) =>
+                      toast(x.message),
+                    );
+                    load();
+                  }}
+                />
+                <span>
+                  <b>{L('Inni mogą używać własnego AI', 'Others may use their own AI')}</b>
+                  <small>
+                    {L(
+                      'Osoby z kontem zaproszą swojego agenta albo napiszą do asystenta. Treść tablicy trafi wtedy do firm AI, które same wybrały. Goście z linku nie mogą tego nigdy.',
+                      'People with an account can invite their agent or write to the assistant. What is on the board then goes to the AI companies they chose. Guests with a link never can.',
+                    )}
+                  </small>
+                </span>
+              </label>
+            )
+          }
           {d.banned.length > 0 && (
             <>
               <h3>{L('Wyproszeni', 'Removed')}</h3>

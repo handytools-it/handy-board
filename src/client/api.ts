@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
 import { L, two } from './i18n';
+import { patient } from './patient';
 const MSG: Record<string, () => string> = {
   login: () => L('Zaloguj się, żeby kontynuować.', 'Sign in to continue.'),
   bad_login: () => L('Zły e-mail lub hasło.', 'Wrong email or password.'),
@@ -33,6 +34,11 @@ const MSG: Record<string, () => string> = {
     L(
       'To robi osoba, która prowadzi tablicę: właściciel albo współprowadzący.',
       'This is for people who lead the board: its owner and co-hosts.',
+    ),
+  agents_off: () =>
+    L(
+      'Właściciel tej tablicy nie zezwolił innym na używanie własnego AI.',
+      'The owner of this board has not allowed others to use their own AI.',
     ),
   demo_rest: () =>
     L(
@@ -271,7 +277,7 @@ export async function api<T = any>(
   };
   let r: Response;
   try {
-    r = await fetch('/api' + path, {
+    r = await patient('/api' + path, {
       method,
       headers: o.body !== undefined ? { 'Content-Type': 'application/json' } : {},
       body: o.raw ?? (o.body !== undefined ? JSON.stringify(o.body) : undefined),

@@ -147,6 +147,13 @@ export const OPS: Op[] = [
       demo: [false, 'only for a board that lies in a space'],
     },
   },
+  {
+    op: `POST ${A}/own-ai`,
+    what: 'Let others use their own AI on the board',
+    need: 4,
+    body: () => ({ on: false }),
+    but: { cohost: [false, 'only the owner'], gHost: [false, 'only the owner'] },
+  },
   { op: `POST ${A}/out`, what: 'Show a person out', need: 4, body: (x) => ({ id: x.guest }) },
   {
     op: `POST ${A}/host`,

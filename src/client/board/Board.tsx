@@ -933,7 +933,13 @@ function Stage({ E, demo, onHome }: { E: Engine; demo?: boolean; onHome: () => v
             __TRY__ ? (
               <TryAi onClose={() => setPanel(null)} />
             ) : (
-              <AiPanel E={E} seed={aiSeed} onClose={() => setPanel(null)} onAgent={() => setDlg('agent')} />
+              <AiPanel
+                key={String(E.mayAi())}
+                E={E}
+                seed={aiSeed}
+                onClose={() => setPanel(null)}
+                onAgent={() => setDlg('agent')}
+              />
             )
           ) : panel === 'comments' ? (
             <CommentsPanel E={E} onClose={() => setPanel(null)} />
@@ -1168,6 +1174,11 @@ function TopBar({
   };
   const rename = () => setDlg('name');
   const lead = E.leads();
+  /* somebody with a link who takes part: no windows about access and versions, which they could only look at */ const visitor =
+    guest && !lead;
+  /* slides of somebody who does not lead stay on their own screen, and the button says so */ const show = lead
+    ? L('Prezentuj', 'Present')
+    : L('Pokaz slajdów u mnie', 'Slides on my screen');
   const priv = () => {
     const m = metaMap(E.doc);
     if (E.meta.priv) {
@@ -1217,21 +1228,21 @@ function TopBar({
   );
   return (
     <header className={'top' + (E.meta.timer || E.meta.priv ? ' busy' : '')}>
-      <button
-        className="home"
-        onClick={onHome}
-        aria-label={L('Wszystkie tablice', 'All boards')}
-        title={L('Wszystkie tablice', 'All boards')}
-      >
-        {guest ? (
+      {guest ? (
+        /* a guest has no list of boards to go to */ <span className="home">
           <Mark size={26} />
-        ) : (
-          <>
-            <ArrowLeft size={18} />
-            <Mark size={26} />
-          </>
-        )}
-      </button>
+        </span>
+      ) : (
+        <button
+          className="home"
+          onClick={onHome}
+          aria-label={L('Wszystkie tablice', 'All boards')}
+          title={L('Wszystkie tablice', 'All boards')}
+        >
+          <ArrowLeft size={18} />
+          <Mark size={26} />
+        </button>
+      )}
       <button
         className="title"
         disabled={!lead}
@@ -1253,17 +1264,19 @@ function TopBar({
                 </div>
               )}
               {!find && I(<Search size={18} />, L('Szukaj', 'Search'), () => setFind(true), 'only-s')}
-              {I(<Presentation size={18} />, L('Prezentuj', 'Present'), present, 'only-s')}
+              {I(<Presentation size={18} />, show, present, 'only-s')}
               {I(
                 <GalleryHorizontalEnd size={18} />,
                 L('Ramki i kolejność slajdów', 'Frames and slide order'),
                 () => setPanel('frames'),
                 'only-s',
               )}
-              {edit && I(<Share2 size={18} />, L('Udostępnij', 'Share'), () => setDlg('share'), 'only-s')}
+              {edit && !visitor && I(<Share2 size={18} />, L('Udostępnij', 'Share'), () => setDlg('share'), 'only-s')}
               <hr className="only-s" />
               {lead && I(<TextCursorInput size={18} />, L('Nazwa i miniatura', 'Name and picture'), rename)}
-              {edit && I(<History size={18} />, L('Historia wersji', 'Version history'), () => setPanel('history'))}
+              {edit &&
+                !visitor &&
+                I(<History size={18} />, L('Historia wersji', 'Version history'), () => setPanel('history'))}
               {I(<ListTree size={18} />, L('Lista elementów', 'List of elements'), () => setPanel('list'))}
               {edit && I(<ClipboardPaste size={18} />, L('Wklej', 'Paste'), () => pasteFromMenu(E))}
               {lead &&
@@ -1275,7 +1288,7 @@ function TopBar({
                     : L(`Zajrzyj pod zasłony (${E.hiddenCount()})`, `Look under covers (${E.hiddenCount()})`),
                   () => E.toggleHidden(),
                 )}
-              {edit && guest && I(<Bot size={18} />, L('Zmiany AI', 'AI changes'), () => setPanel('changes'))}
+              {guest && E.decides() && I(<Bot size={18} />, L('Zmiany AI', 'AI changes'), () => setPanel('changes'))}
               <hr />
               <div className="mh">{L('Pobierz', 'Download')}</div>
               <div className="mrow">
@@ -1337,7 +1350,7 @@ function TopBar({
                 </>
               )}
               <hr />
-              {I(<Keyboard size={18} />, L('Skróty klawiszowe', 'Keyboard shortcuts'), () => setDlg('keys'))}
+              {I(<Keyboard size={18} />, L('Skróty klawiszowe', 'Keyboard shortcuts'), () => setDlg('keys'), 'hide-s')}
               {I(<CircleQuestionMark size={18} />, L('Pomoc', 'Help'), () => setDlg('help'))}
               {I(<Info size={18} />, L('O programie', 'About'), () => setDlg('about'))}
             </>
@@ -1498,14 +1511,9 @@ function TopBar({
         {fresh > 0 ? <sup>{fresh}</sup> : open > 0 && <sup className="calm">{open}</sup>}
       </button>
       <div className="split hide-s">
-        <button
-          className="btn quiet"
-          onClick={present}
-          title={L('Prezentuj', 'Present')}
-          aria-label={L('Prezentuj', 'Present')}
-        >
+        <button className="btn quiet" onClick={present} title={show} aria-label={show}>
           <Presentation size={18} />
-          <span>{L('Prezentuj', 'Present')}</span>
+          <span>{lead ? L('Prezentuj', 'Present') : L('Slajdy', 'Slides')}</span>
         </button>
         <button
           className={'btn quiet' + (panel === 'frames' ? ' on' : '')}
@@ -1516,7 +1524,7 @@ function TopBar({
           <GalleryHorizontalEnd size={18} />
         </button>
       </div>
-      {edit && (
+      {edit && !visitor && (
         <button
           className="btn quiet share"
           title={L('Udostępnij', 'Share')}
@@ -1531,14 +1539,22 @@ function TopBar({
       {!guest && !E.me.host && (
         <button
           className={'btn ai' + (panel === 'ai' || panel === 'changes' ? ' on' : '')}
-          onClick={() => setPanel(panel === 'ai' || panel === 'changes' ? null : dr > 0 && edit ? 'changes' : 'ai')}
+          onClick={() =>
+            setPanel(
+              panel === 'ai' || panel === 'changes'
+                ? null
+                : (dr > 0 && edit) || (edit && !E.mayAi())
+                  ? 'changes'
+                  : 'ai',
+            )
+          }
           title={dr > 0 ? L(`AI: propozycje do przejrzenia: ${dr}`, `AI: proposals to look at: ${dr}`) : 'AI (/)'}
           aria-label={dr > 0 ? L(`AI: propozycje do przejrzenia: ${dr}`, `AI: proposals to look at: ${dr}`) : 'AI'}
         >
           <Sparkles size={18} />
           <span>{L('AI', 'AI')}</span>
           {dr > 0 && <sup>{dr}</sup>}
-          {!__TRY__ && <AgentDot id={E.id} open={panel === 'ai'} />}
+          {!__TRY__ && E.mayAi() && <AgentDot id={E.id} open={panel === 'ai'} />}
         </button>
       )}
     </header>
@@ -1574,14 +1590,16 @@ function AiTabs({
           {dr > 0 ? ` (${dr})` : ''}
         </button>
       </div>
-      <button
-        className="ib"
-        title={L('Zaproś albo podłącz agenta', 'Invite or connect an agent')}
-        aria-label={L('Zaproś albo podłącz agenta', 'Invite or connect an agent')}
-        onClick={onAgent}
-      >
-        <Plug size={18} />
-      </button>
+      {E.mayAi() && (
+        <button
+          className="ib"
+          title={L('Zaproś albo podłącz agenta', 'Invite or connect an agent')}
+          aria-label={L('Zaproś albo podłącz agenta', 'Invite or connect an agent')}
+          onClick={onAgent}
+        >
+          <Plug size={18} />
+        </button>
+      )}
     </div>
   );
 }
@@ -1846,7 +1864,7 @@ function DraftBar({ E, onList }: { E: Engine; onList: () => void }) {
   useBoard(E, 'meta', 'ui');
   const d = E.drafts();
   const [i, setI] = useState(0);
-  if (!d.length || !E.can('edit')) return null;
+  if (!d.length || !E.decides()) return null;
   const c = d[Math.min(i, d.length - 1)];
   const show = () => {
     const b = E.changeBox(c);
@@ -2270,7 +2288,7 @@ function Slides({ E }: { E: Engine }) {
               <ChevronLeft size={20} />
             </button>
             <span>
-              {E.present! + 1} / {n}
+              {E.present! + 1}&nbsp;/&nbsp;{n}
             </span>
             <button
               className="ib"
@@ -2352,7 +2370,7 @@ function Empty({ E, setDlg, onAi }: { E: Engine; setDlg: (d: Dlg) => void; onAi:
           <LayoutTemplate size={17} />
           {L('Szablonu', 'A template')}
         </button>
-        {!E.me.guest && !__TRY__ && (
+        {E.mayAi() && !__TRY__ && (
           <button className="btn quiet" onClick={onAi}>
             <Sparkles size={17} />
             {L('Polecenia dla AI', 'An AI prompt')}

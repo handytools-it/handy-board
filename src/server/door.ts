@@ -131,6 +131,11 @@ export function admit(board: string, id: string) {
 export function setDoor(board: string, on: boolean) {
   run('UPDATE boards SET door=? WHERE id=?', on ? 1 : 0, board);
 }
+/** Whether people who do not manage the board may bring their own AI to it. */
+export const agentsOn = (board: string) => !!one('SELECT agents FROM boards WHERE id=?', board)?.agents;
+export function setAgents(board: string, on: boolean) {
+  run('UPDATE boards SET agents=? WHERE id=?', on ? 1 : 0, board);
+}
 /** Shows somebody out, or refuses somebody who waits. From then on new people wait, because the same person may knock again from another browser. False: nobody like that here. */
 export function showOut(board: string, id: string) {
   const name =

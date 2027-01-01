@@ -3,13 +3,14 @@
 import { can, canBy } from './rbac';
 import { agentsFull } from './agents';
 import { langName } from './langs';
+import { mayAgents } from './access';
 import type { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import * as z from 'zod';
 import { all, one, run } from './db';
 import { DEMO_MAIL, hosting } from './auth';
 import { sent } from './http';
-import { roleOf, seal, unseal, who, limited, userRole } from './auth';
+import { agentsOff, roleOf, seal, unseal, who, limited, userRole } from './auth';
 import { BUILD, TOOLS, ToolError, postComment, type Actor, type Out } from './tools';
 import { newId, roleRank, type Msg, type Thread } from '../shared/types';
 import { outline } from '../shared/outline';
@@ -757,11 +758,13 @@ export function mountAssistant(app: Hono) {
     if (!w?.user || !role) return c.json({ error: 'login' }, 401);
     if (limited('ai:' + w.id, 40, 60e3)) return c.json({ error: 'slow_down' }, 429);
     if (hosting(w.user, id)) return c.json({ error: 'demo_look' }, 403); // what strangers wrote in the demo is not sent to anybody's AI model
+    if (!mayAgents(w.user.id, id)) return c.json({ error: 'agents_off' }, 403); // the content would go to a company the owner has not chosen
     const b = await sent(c);
     w = who(c, id);
     role = roleOf(w, id);
     if (!w?.user || !role) return c.json({ error: 'login' }, 401);
     if (hosting(w.user, id)) return c.json({ error: 'demo_look' }, 403);
+    if (!mayAgents(w.user.id, id)) return c.json({ error: 'agents_off' }, 403);
     const own = usable(w.user.id).find((x) => x.id === b.provider);
     if (!own) return c.json({ error: 'no_provider' }, 400);
     const p = { ...own, model: modelsOf(own).includes(b.model) ? String(b.model) : own.model };
@@ -771,7 +774,7 @@ export function mountAssistant(app: Hono) {
       name: `AI (${w.name.split(' ')[0]})`,
       level,
       boardId: id,
-      role: () => roleOf(who(c, id), id),
+      role: () => (mayAgents(w!.user!.id, id) ? roleOf(who(c, id), id) : null),
     };
     const turns: Turn[] = (Array.isArray(b.messages) ? b.messages : [])
       .slice(-20)
@@ -802,7 +805,9 @@ export function mountAssistant(app: Hono) {
         stop: () => {
           void ev({
             t: 'error',
-            message: 'Nie masz już dostępu do tej tablicy. / You no longer have access to this board.',
+            message: agentsOff(w!.user!.id, id)
+              ? 'Właściciel tablicy wyłączył AI innych osób. / The owner of the board has switched off the AI of other people.'
+              : 'Nie masz już dostępu do tej tablicy. / You no longer have access to this board.',
           });
           ac.abort();
         },
@@ -834,7 +839,11 @@ export function mountAssistant(app: Hono) {
       all(
         'SELECT a.id,a.role,a.user_id,u.name by_name FROM board_agents a JOIN users u ON u.id=a.user_id WHERE a.board_id=? ORDER BY a.created',
         id,
-      ).map((a) => ({ id: a.id, role: a.role, by: a.by_name, mine: a.user_id === w!.user?.id })),
+      )
+        /* one that may not work here now does not answer either, so nobody is told to call it */ .filter((a) =>
+          userRole(a.user_id, id),
+        )
+        .map((a) => ({ id: a.id, role: a.role, by: a.by_name, mine: a.user_id === w!.user?.id })),
     );
   });
   app.post('/api/boards/:id/agents', async (c) => {
@@ -842,6 +851,7 @@ export function mountAssistant(app: Hono) {
     let w = who(c, id);
     let role = roleOf(w, id);
     if (!w?.user || !role) return c.json({ error: 'login' }, 401);
+    if (roleRank[role] >= roleRank.edit && agentsOff(w.user.id, id)) return c.json({ error: 'agents_off' }, 403);
     if (roleRank[role] < roleRank.edit || !userRole(w.user.id, id)) return c.json({ error: 'role' }, 403);
     const b = z
       .object({ role: z.string(), provider: z.string(), extra: z.string().max(500).optional() })
@@ -849,11 +859,13 @@ export function mountAssistant(app: Hono) {
     w = who(c, id);
     role = roleOf(w, id);
     if (!w?.user || !role) return c.json({ error: 'login' }, 401);
+    if (roleRank[role] >= roleRank.edit && agentsOff(w.user.id, id)) return c.json({ error: 'agents_off' }, 403);
     if (roleRank[role] < roleRank.edit || !userRole(w.user.id, id)) return c.json({ error: 'role' }, 403);
     if (!b.success || !roleById(b.data.role)) return c.json({ error: 'bad_role' }, 400);
     if (!usable(w.user.id).some((x) => x.id === b.data.provider)) return c.json({ error: 'no_provider' }, 400);
-    if (one('SELECT 1 FROM board_agents WHERE board_id=? AND role=?', id, b.data.role))
-      return c.json({ error: 'exists' }, 409);
+    const had = one('SELECT id,user_id FROM board_agents WHERE board_id=? AND role=?', id, b.data.role);
+    if (had && !userRole(had.user_id, id)) run('DELETE FROM board_agents WHERE id=?', had.id);
+    else if (had) return c.json({ error: 'exists' }, 409);
     if (agentsFull(w.user)) return c.json({ error: 'demo_agents' }, 403);
     const aid = newId();
     run(

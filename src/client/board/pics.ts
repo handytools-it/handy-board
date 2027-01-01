@@ -26,8 +26,13 @@ interface Pic {
 export const SMALL = 512;
 /** The longer side of a copy that stands in for a picture that was let go. */
 const ROUGH = 256;
+/** How many are fetched at once: as many as the server says (`PICTURES` in rooms.ts). With many people on the board it is fewer for each, because they all come through one line. Then whole pictures come one by one: they take most of the time, and more of them side by side would only slow down the board itself. */
 const AT_ONCE = 6,
   TRIES = 4;
+let most = AT_ONCE;
+export const atOnce = (n: unknown) => {
+  most = typeof n === 'number' && n >= 1 ? Math.min(AT_ONCE, Math.floor(n)) : AT_ONCE;
+};
 /** How many pixels of whole pictures stay in memory, four bytes each once unpacked: less on a phone, a tablet and a computer with little memory. Small copies get half of it on top.
  *  What the screen shows right now and what an export waits for never leaves, also when that alone is more. */
 export const BUDGET =
@@ -110,7 +115,11 @@ export function picture(src: string, px: number): { img: Shown | null; state: 'o
     p.shown = round;
     if (size === 'full') p.needs = round;
   }
-  if (!p.full && !(size === 'small' && p.small && !p.rough)) wish.set(size + src, { src, size });
+  if (!p.full && !(size === 'small' && p.small && !p.rough)) {
+    // the small copy comes first also when the whole picture is needed: it is here in a moment, and then the whole one takes its place
+    const first: Size = p.small || isGif(src) ? size : 'small';
+    wish.set(first + src, { src, size: first });
+  }
   const img = p.full ?? p.small ?? null;
   return { img, state: img ? 'ok' : p.fails >= TRIES ? 'bad' : 'wait', since: p.since };
 }
@@ -129,9 +138,11 @@ export function fetchWishes() {
 function pump() {
   const now = performance.now();
   let next = Infinity;
-  for (const [k, w] of wish) {
-    if (active.size >= AT_ONCE) break;
+  // small copies go before whole pictures: everybody sees something everywhere before anything gets sharp
+  for (const [k, w] of [...wish].sort((a, b) => +(a[1].size === 'full') - +(b[1].size === 'full'))) {
+    if (active.size >= most) break;
     if (active.has(k)) continue;
+    if (w.size === 'full' && most < AT_ONCE && [...active].some((x) => x.startsWith('full'))) break;
     const p = pic(w.src);
     if (p.again > now) {
       next = Math.min(next, p.again - now);
@@ -147,7 +158,8 @@ function pump() {
         },
         () => {
           p.fails++;
-          p.again = performance.now() + (p.fails < TRIES ? 400 * 2 ** p.fails : 30e3);
+          // not everybody at the same moment: what failed for one may have failed for the whole room
+          p.again = performance.now() + (p.fails < TRIES ? 400 * 2 ** p.fails : 30e3) * (0.6 + Math.random() * 0.8);
         },
       )
       .finally(() => {
@@ -287,6 +299,7 @@ export function forgetPictures() {
   l.forEach((f) => f());
   repaint = () => {};
   mayStore = () => false;
+  atOnce(AT_ONCE);
 }
 /** For tests and for looking into a slow board: how much is held right now. Only with #debug in the address. */
 export const DEBUG = import.meta.env.DEV || /[#?]debug$/.test(location.hash);

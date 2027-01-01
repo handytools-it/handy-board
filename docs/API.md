@@ -85,6 +85,8 @@ Answers also carry `rev` (send it back as a check, see below), `frame`, and fiel
 
 **Do not overwrite people.** `rev` is the number of the element's last change. Send back the `rev` you read, and the change goes through only if nobody touched the element in the meantime. Otherwise a single `PATCH` answers `409` with the present state in `element`, and a batch lists it in `skipped`.
 
+**Boards of other people.** A token, a webhook or an agent works on a board its person owns or manages. On a board somebody else shared with them it works only after the owner has switched on **Others may use their own AI** under **Share** (off on every board). Until then `GET /boards` leaves the board out, the other addresses answer `403` with `"error": "agents_off"`, and a webhook sends nothing.
+
 **Proposals.** Add `"mode": "propose"` to a request that adds or changes a list of elements, and people see your change as a draft with Accept and Reject. The answer then has `"status": "proposed"`, and the elements are not on the board yet. `PATCH` of one element and `DELETE` have no `mode`: they follow the level of the token.
 
 ## Keeping a board in step with another system

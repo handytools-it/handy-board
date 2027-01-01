@@ -36,7 +36,14 @@ const to = 'http://localhost:3030';
 export default defineConfig({
   plugins: [vitePlugin(), react(), pdfAssets()],
   /* the build without a server sets this to true, see vite.try.config.ts */ define: { __TRY__: 'false' },
-  build: { outDir: 'dist/web', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 1200 },
+  build: {
+    outDir: 'dist/web',
+    emptyOutDir: true,
+    target: 'es2022',
+    chunkSizeWarningLimit: 1400,
+    // what every page needs is one file, not seven: a tunnel to somebody's computer lets only so many requests through at once, and a page without one of its files stays empty (tests/entry.ts). What is needed later stays apart
+    rollupOptions: { output: { codeSplitting: { groups: [{ name: 'index', tags: ['$initial'] }] } } },
+  },
   server: {
     port: 5173,
     proxy: {

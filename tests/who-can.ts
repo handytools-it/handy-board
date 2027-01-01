@@ -460,7 +460,7 @@ async function stage(k: string, prep: string[] = []): Promise<Case> {
     );
   /* a demo account keeps 12 boards */ const owner = w.on === 'space' ? space : boss[w.on].id;
   sql(
-    'INSERT INTO boards(id,title,owner_id,created,updated,doc,space_role) VALUES(?,?,?,?,?,?,?)',
+    'INSERT INTO boards(id,title,owner_id,created,updated,doc,space_role,agents) VALUES(?,?,?,?,?,?,?,1)' /* others may bring their own AI; what happens when they may not has a test of its own */,
     id,
     'Zmyślona tablica',
     owner,
@@ -579,7 +579,7 @@ async function stage(k: string, prep: string[] = []): Promise<Case> {
 /** Everything that belongs to the board and could be changed by somebody. */
 const RECORDS = (id: string) =>
   JSON.stringify([
-    rows('SELECT title,owner_id,deleted,space_role,door,pass FROM boards WHERE id=?', id),
+    rows('SELECT title,owner_id,deleted,space_role,door,pass,agents FROM boards WHERE id=?', id),
     ...['members', 'links', 'banned', 'hosts', 'board_agents'].map((t) =>
       rows(`SELECT * FROM ${t} WHERE board_id=? ORDER BY 1,2`, id),
     ),
@@ -1384,6 +1384,88 @@ if (!ONLY) {
       eye.close();
     }
     assert.deepEqual(wrong, []);
+  });
+  await check('nothing that acts for somebody else reaches a board until its owner allows it', async () => {
+    const c = await stage('ed'),
+      id = c.x.id,
+      u = `/api/boards/${id}`;
+    const standing = rid();
+    sql('DELETE FROM board_agents WHERE board_id=?', id);
+    sql(
+      "INSERT INTO board_agents(id,board_id,user_id,provider_id,role,created) VALUES(?,?,?,'zmyslony','scribe',?)",
+      standing,
+      id,
+      P.ed.id,
+      Date.now(),
+    );
+    let asked = 0;
+    const count = () => void asked++;
+    ear.on('request', count);
+    const all = token(P.ed, 'write'),
+      one = token(P.ed, 'write', id),
+      own = token(P.olga, 'write');
+    const v1 = (h: any, p = '') =>
+      fetch(`${B}/api/v1/boards${p}`, { headers: h }).then(async (r) => ({ s: r.status, j: (await r.json()) as any }));
+    const ai = (ck: string) =>
+      call('POST', u + '/ai', { provider: 'zmyslony', messages: [{ role: 'user', text: 'Co tu jest?' }] }, ck);
+    const listed = async (h: any) => (await v1(h)).j.boards.some((b: any) => b.id === id);
+    const hook = (ck: string) =>
+      call('POST', '/api/hooks', { url: 'https://example.com/x', kind: 'changes', board_id: id }, ck);
+    // a new board and one from before the switch existed start with it off
+    const fresh = (await call('POST', '/api/boards', { title: 'Nowa' }, P.olga.ck)).j.id;
+    assert.equal(rows('SELECT agents FROM boards WHERE id=?', fresh)[0].agents, 0);
+    assert.equal((await call('POST', u + '/own-ai', { on: false }, P.ed.ck)).s, 403);
+    assert.equal((await call('POST', u + '/own-ai', { on: false }, P.olga.ck)).s, 200);
+    const eye = await open(P.olga.ck, id);
+    for (const h of [all, one]) {
+      assert.equal(await listed(h), false);
+      const r = await v1(h, '/' + id);
+      assert.deepEqual([r.s, r.j.error], [403, 'agents_off']);
+      const t = await ran('get_board', { board_id: id }, h);
+      assert.equal(t.ok, false);
+      assert.match(JSON.stringify(t), /has not allowed other people/);
+      assert.ok(!/Od właścicielki|note0001/.test(JSON.stringify(t)), 'no word of the board');
+      assert.equal(
+        (await ran('add_elements', { board_id: id, elements: [{ type: 'sticky', text: 'X' }] }, h)).ok,
+        false,
+      );
+    }
+    const t0 = asked;
+    assert.deepEqual([(await ai(P.ed.ck)).s, (await ai(P.ed.ck)).j.error], [403, 'agents_off']);
+    for (const p of ['/talk/invite', '/agents'])
+      assert.equal(
+        (await call('POST', u + p, { level: 'write', role: 'organizer', provider: 'zmyslony' }, P.ed.ck)).j.error,
+        'agents_off',
+        p,
+      );
+    assert.equal((await hook(P.ed.ck)).s, 403);
+    // one that stood here from before does not answer, and is not on the list
+    assert.deepEqual((await call('GET', u + '/agents', undefined, P.olga.ck)).j, []);
+    assert.equal((await call('POST', u + '/comments', { text: '@skryba zapisz', x: 1, y: 1 }, P.co.ck)).s, 200);
+    await sleep(500);
+    assert.equal(asked, t0, 'nothing went to a model');
+    assert.ok(![...threadsMap(eye.doc).values()].some((t: any) => t.msgs.some((m: any) => m.agent)));
+    // a co-host leads the meeting, but does not decide where the content goes
+    sql('INSERT INTO hosts(board_id,who,name,at) VALUES(?,?,?,?)', id, P.ed.id, 'Edek', Date.now());
+    assert.equal((await call('POST', u + '/own-ai', { on: true }, P.ed.ck)).s, 403);
+    assert.equal((await ai(P.ed.ck)).s, 403);
+    sql('DELETE FROM hosts WHERE board_id=?', id);
+    // the person still works on the board, and the owner keeps their own agents
+    assert.equal((await call('GET', u, undefined, P.ed.ck)).s, 200);
+    assert.equal(await listed(own), true);
+    assert.equal((await v1(own, '/' + id)).s, 200);
+    // allowed: everything works, within the rights of the person
+    assert.equal((await call('POST', u + '/own-ai', { on: true }, P.olga.ck)).s, 200);
+    assert.equal(await listed(all), true);
+    assert.equal((await v1(one, '/' + id)).s, 200);
+    assert.equal((await ai(P.ed.ck)).s, 200);
+    assert.equal((await call('GET', u + '/agents', undefined, P.olga.ck)).j.length, 1);
+    // and a new owner decides again
+    assert.equal((await call('POST', u + '/owner', { id: P.ed.id }, P.olga.ck)).s, 200);
+    assert.equal((await v1(own, '/' + id)).j.error, 'agents_off');
+    assert.equal((await v1(one, '/' + id)).s, 200);
+    ear.off('request', count);
+    eye.close();
   });
   await check('a standing agent answers a call in a comment and only proposes', async () => {
     const c = await stage('co'),

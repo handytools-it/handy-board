@@ -11,7 +11,7 @@ import * as z from 'zod';
 import { all, one, run } from './db';
 import { env } from './env';
 import { isDemo } from './auth';
-import { limited, seal, secretToken, unseal, userRole, who } from './auth';
+import { agentsOff, limited, seal, secretToken, unseal, userRole, who } from './auth';
 import { newId, roleRank, type Msg, type Thread } from '../shared/types';
 import { feed } from './feed';
 import { journaled } from './journal';
@@ -268,7 +268,8 @@ export function mountHooks(app: Hono) {
     if (network && !can(u, 'network')) return c.json({ error: 'url_admin_only' }, 400);
     if (err) return c.json({ error: err }, 400);
     if (b.data.kind === 'changes' && !b.data.board_id) return c.json({ error: 'bad_board' }, 400);
-    if (b.data.board_id && !userRole(u.id, b.data.board_id)) return c.json({ error: 'no_access' }, 403);
+    if (b.data.board_id && !userRole(u.id, b.data.board_id))
+      return c.json({ error: agentsOff(u.id, b.data.board_id) ? 'agents_off' : 'no_access' }, 403);
     if ((one('SELECT count(*) n FROM hooks WHERE user_id=?', u.id)?.n ?? 0) >= 10)
       return c.json({ error: 'too_many' }, 400);
     const id = newId(),

@@ -53,7 +53,7 @@ import { glance, room, type Room } from './rooms';
 import { createBoard, listBoards, mayAdd, spare } from './boards';
 import { callMe, heard, OVER, step, waitFor } from './talk';
 import { hasLang, langL } from './langs';
-import { userRole } from './auth';
+import { agentsOff, userRole } from './auth';
 import { asleep } from './awake';
 import { inSpace, spacesOf } from './spaces';
 import { docText, pngOf } from './render';
@@ -761,9 +761,12 @@ export const langCode = z
   .string()
   .max(20)
   .refine(hasLang, 'Unknown language. Use pl, en, de, es, fr, pt-BR or a code added on this server.');
+export const AGENTS_OFF =
+  'The owner of this board has not allowed other people to use their own AI on it. Tell your user: the owner can allow it under Share. Do not look for another way to the content.';
 export function open(a: Actor, id: string, need: Level | 'comment' = 'read'): Room {
   if (a.boardId && a.boardId !== id) throw new ToolError('This connection is limited to one other board.');
   const role = a.role ? a.role(id) : userRole(a.userId, id);
+  if (!role && agentsOff(a.userId, id)) throw new ToolError(AGENTS_OFF);
   if (!role) throw new ToolError('Board not found, or no access to it. Check list_boards.');
   if (need === 'comment') {
     if (a.level === 'read') throw new ToolError('This connection is read-only.');

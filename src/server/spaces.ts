@@ -143,6 +143,7 @@ function sweep(board: string) {
 type To = { space: string } | { person: string };
 /** Hands one board to a space or to a person. `by` is who does it: in a space they are in, they start with the right to manage the board. Runs inside a transaction of the caller, so many boards move together or not at all. `keep` leaves the standing agents of people who still lead the board where it goes. */
 function hand(id: string, to: To, by: User, role?: string, keep = false) {
+  run('UPDATE boards SET agents=0 WHERE id=?', id); // and says anew whether others may bring their own AI
   run('DELETE FROM hosts WHERE board_id=?', id); // the new owner chooses their own co-hosts
   if ('space' in to) {
     run(

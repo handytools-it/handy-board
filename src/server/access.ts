@@ -7,6 +7,7 @@
  *   4 manage   the person who owns a private board; a lead of the space that owns the board; somebody of that space who was given "manage" on this board (`members.role = 'owner'`)
  *   3 edit, 2 comment, 1 view   a person added to the board one by one (`members`), or what the board lets people of its space do (`boards.space_role`)
  * Somebody shown out of a board (`banned`) has nothing, unless they own it or lead its space. "Manage" in `members` counts only for people of the owning space; anywhere else it is plain "edit".
+ * What acts in a person's name (agents, tokens, webhooks, the built-in assistant) hands the content of the board to a program or a company that the owner has not chosen. So it works only for whoever manages the board, until they allow it to the others (`boards.agents`, off on every board).
  * Outside this file the number 4 is the role 'owner', as it always was: whoever has it manages the board.
  * A co-host (`hosts`, chosen by somebody who manages the board) also gets the role 'owner' while they are on the board, see roleOf in auth.ts. rankOn never says 4 for them, so what belongs to the owner alone asks rankOn: the trash, handing over, moving to a space, and what agents do.
  */
@@ -20,15 +21,21 @@ const from = (tools: boolean) =>
 /** The boards that can concern a person at all, each part found through an index. */
 const NEAR =
   'b.id IN (SELECT id FROM boards WHERE owner_id=?1 UNION SELECT board_id FROM members WHERE user_id=?1 UNION SELECT x.id FROM space_members y JOIN boards x ON x.owner_id=y.space_id WHERE y.user_id=?1)';
+/** The same number for what acts in a person's name. */
+const T = `CASE WHEN ${N}=4 OR b.agents=1 THEN ${N} ELSE 0 END`;
 export const ROLES: (Role | null)[] = [null, 'view', 'comment', 'edit', 'owner'];
 
 /** 0 to 4 for one person on one board. `trashed` asks about a board that lies in the trash, `tools` about what acts in the person's name. */
 export const rankOn = (uid: string, board: string, o: { trashed?: boolean; tools?: boolean } = {}): number =>
   one<{ n: number }>(
-    `SELECT ${N} n ${from(!!o.tools)} WHERE b.id=?2 AND b.deleted IS ${o.trashed ? 'NOT NULL' : 'NULL'}`,
+    `SELECT ${o.tools ? T : N} n ${from(!!o.tools)} WHERE b.id=?2 AND b.deleted IS ${o.trashed ? 'NOT NULL' : 'NULL'}`,
     uid,
     board,
   )?.n ?? 0;
+
+/** Whether this person may bring their own AI to a board they can open: an agent, a token, a webhook or the built-in assistant. */
+export const mayAgents = (uid: string, board: string) =>
+  !!one('SELECT agents FROM boards WHERE id=?', board)?.agents || rankOn(uid, board) === 4;
 
 export interface Listed {
   id: string;
@@ -46,7 +53,7 @@ export interface Listed {
 /** Every board a person can open, the newest first. For their agents, unless `self` says it is for the person. */
 export const boardsOf = (uid: string, self = false): Listed[] =>
   all<any>(
-    `SELECT * FROM (SELECT b.id,b.title,b.updated,b.created,CASE WHEN s.id IS NULL OR sm.user_id IS NOT NULL THEN u.name ELSE '' END owner,(b.owner_id=?1) mine,CASE WHEN sm.user_id IS NOT NULL THEN s.id END space,CASE WHEN sm.user_id IS NOT NULL THEN (SELECT name FROM users WHERE id=b.author) END "by",(m.user_id IS NOT NULL) direct,coalesce(sm.lead,0) lead,${N} n ${from(!self)} JOIN users u ON u.id=b.owner_id LEFT JOIN spaces s ON s.id=b.owner_id WHERE b.deleted IS NULL AND ${NEAR}) WHERE n>0 ORDER BY updated DESC`,
+    `SELECT * FROM (SELECT b.id,b.title,b.updated,b.created,CASE WHEN s.id IS NULL OR sm.user_id IS NOT NULL THEN u.name ELSE '' END owner,(b.owner_id=?1) mine,CASE WHEN sm.user_id IS NOT NULL THEN s.id END space,CASE WHEN sm.user_id IS NOT NULL THEN (SELECT name FROM users WHERE id=b.author) END "by",(m.user_id IS NOT NULL) direct,coalesce(sm.lead,0) lead,${self ? N : T} n ${from(!self)} JOIN users u ON u.id=b.owner_id LEFT JOIN spaces s ON s.id=b.owner_id WHERE b.deleted IS NULL AND ${NEAR}) WHERE n>0 ORDER BY updated DESC`,
     uid,
   ).map(({ n, ...b }) => ({ ...b, role: ROLES[n]! }));
 /** Boards in the trash that this person may bring back: their own, and those of a space they manage. */

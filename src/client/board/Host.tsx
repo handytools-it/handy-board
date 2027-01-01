@@ -90,8 +90,8 @@ async function useTool(h: Hosting, name: string) {
 const ABOUT = (n: string) =>
   n === 'Pinggy'
     ? L(
-        'Bez konta i bez instalowania, gotowy po kilku sekundach. Zamyka się po 60 minutach. Goście najpierw widzą ostrzeżenie Pinggy, a w adresie jest numer IP Twojej sieci. Dobry na krótkie spotkanie w kilka osób.',
-        'No account, nothing to install, ready in seconds. It closes after 60 minutes. Guests first see a warning from Pinggy, and the address contains the IP number of your network. Good for a short meeting of a few people.',
+        'Bez konta i bez instalowania, gotowy po kilku sekundach. Zamyka się po 60 minutach. Goście najpierw widzą ostrzeżenie Pinggy, a w adresie jest numer IP Twojej sieci. Dobry na krótkie spotkanie.',
+        'No account, nothing to install, ready in seconds. It closes after 60 minutes. Guests first see a warning from Pinggy, and the address contains the IP number of your network. Good for a short meeting.',
       )
     : n === 'ngrok'
       ? L(
@@ -102,6 +102,16 @@ const ABOUT = (n: string) =>
           'Bez konta i bez limitu czasu. Nowy adres zwykle działa po minucie, czasem dopiero po kilkunastu.',
           'No account and no time limit. A new address usually works after a minute, sometimes only after a quarter of an hour.',
         );
+/** How many people this way is good for, as measured: docs/DESKTOP-GUIDE.md, "How many people". Only a hint, nobody is stopped. */
+const fits = (h: Hosting) => {
+  const by = hostMode(h) === 'lan' ? '' : h.own ? 'own' : (h.tunnelBy ?? 'Cloudflare');
+  if (by === 'ngrok') return L('Tego tunelu nie sprawdziliśmy z grupą.', 'We have not tried this tunnel with a group.');
+  const n = by === 'Pinggy' ? 20 : 40;
+  return L(
+    `Działa dobrze do ${n} osób naraz. Przy większej grupie, wielu dużych zdjęciach albo wolnym internecie może być niestabilnie.`,
+    `Works well with up to ${n} people at once. With a larger group, many large photos or slow internet it may be unstable.`,
+  );
+};
 /** In plain words: is the way in open, on its way, or broken, and why. */
 export function hostState(h: Hosting): { tone: 'ok' | 'wait' | 'bad' | 'off'; text: string } {
   const m = hostMode(h);
@@ -441,8 +451,8 @@ function OwnDomain({ h }: { h: Hosting }) {
         <p className="waits" role="status">
           <i className="spin" />
           {L(
-            `Czekam na zgodę. W przeglądarce otworzyła się strona Cloudflare: wybierz na niej swoją domenę i kliknij „Authorize”.`,
-            `Waiting for your consent. A Cloudflare page has opened in the browser: pick your domain there and press "Authorize".`,
+            `Czekam na zgodę. W przeglądarce otworzyła się strona Cloudflare: kliknij w tabeli nazwę swojej domeny. Dopiero wtedy pojawi się przycisk „Authorize”. Naciśnij go.`,
+            `Waiting for your consent. A Cloudflare page has opened in the browser: click the name of your domain in the table there. Only then the "Authorize" button appears. Press it.`,
           )}
         </p>
         <div className="row">
@@ -684,6 +694,7 @@ export function Ways({
           )}
         </p>
       )}
+      {mode !== 'me' && h.tunnelError !== 'no_tool' && <p className="hint">{fits(h)}</p>}
       {mode === 'net' && h.tunnelError === 'no_tool' && <NoTool h={h} />}
       {stuck && (
         <p className="hint">

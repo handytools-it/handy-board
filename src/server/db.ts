@@ -118,6 +118,7 @@ if (lacks('users', 'totp'))
 if (lacks('sessions', 'as_user')) db.exec('ALTER TABLE sessions ADD COLUMN as_user TEXT'); // a person with an account who came in with a board link
 if (lacks('sessions', 'wait')) db.exec('ALTER TABLE sessions ADD COLUMN wait INT NOT NULL DEFAULT 0'); // a guest at the door, see door.ts
 if (lacks('boards', 'pass')) db.exec('ALTER TABLE boards ADD COLUMN pass TEXT'); // the password for links of the board, only its hash, see door.ts
+if (lacks('boards', 'agents')) db.exec('ALTER TABLE boards ADD COLUMN agents INT NOT NULL DEFAULT 0'); // 1: people who do not manage the board may bring their own AI, see access.ts
 if (lacks('boards', 'door')) db.exec('ALTER TABLE boards ADD COLUMN door INT NOT NULL DEFAULT 0');
 // co-hosts of a board, by the same id as in `banned`: of an account, or of a browser that came with a link
 db.exec(

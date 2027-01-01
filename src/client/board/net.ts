@@ -11,8 +11,12 @@ import { LIVE, idle, liveMessage, readLive } from '../../shared/live';
 import { PROTO, PING } from '../../shared/proto';
 import { MIXED, apart, elsMap, mix, patchEl } from '../../shared/ops';
 import { leavingNow, ownLeave } from '../leave';
+import { atOnce } from './pics';
 
 const ASK = new Uint8Array([PING]);
+/** An answer to "are you there?" that takes longer than this means a dead connection. On a slow line it may take up to MOST_WAIT. */
+const WAIT = 6000,
+  MOST_WAIT = 30e3;
 /** The app with its own window asks in its own words before it closes (handyLeave); there the browser's question would only stop the window from closing. */
 const APP = typeof navigator !== 'undefined' && / Electron\//.test(navigator.userAgent);
 /** The browser's own "leave this page?". The one system dialog of the program: nothing else can stop a closing tab. */
@@ -35,6 +39,7 @@ export class Net {
     at: number;
     again?: boolean;
   }[] = [];
+  /** the owner lets this person bring their own AI, or it is their own board */ ai = false;
   /** co-hosts, by the id of a person */ hosts: string[] = [];
   /** The server speaks another version of this connection than the page: the program was updated while the page was open. The page works on and asks to be loaded again. */
   old = false;
@@ -64,6 +69,8 @@ export class Net {
   private more = false;
   private owed = false;
   private pt = 0;
+  /** How long an answer may take. A connection cut for being late and late again at once is slow, not dead: each time it gets twice as long, so a full line is not made fuller by coming in again and again. */
+  private wait = WAIT;
   private heard = Date.now();
   private beat = Date.now();
   private warns = false;
@@ -171,7 +178,7 @@ export class Net {
     }, 'mend');
     theirs.destroy();
   }
-  /** "Are you there?" No answer in six seconds, while nothing is still on its way out: the connection is dead, however open it looks. The page then says "Offline" and connects again. */
+  /** "Are you there?" No answer in six seconds, while nothing is still on its way out and nothing comes in: the connection is dead, however open it looks. The page then says "Offline" and connects again. */
   private ask() {
     const ws = this.ws;
     if (!this.pings || ws?.readyState !== 1) return;
@@ -184,15 +191,19 @@ export class Net {
     if (!this.out.length) for (const o of this.own.values()) o.mark = o.was.length - 1;
     ws.send(ASK);
     clearTimeout(this.pt);
-    this.pt = window.setTimeout(() => this.late(ws), 6000);
+    this.pt = window.setTimeout(() => this.late(ws), this.wait);
   }
   private late(ws: WebSocket) {
     if (this.ws !== ws || !this.asked || this.stop) return;
-    // a slow line that is still sending is not a dead one, for half a minute
-    if (ws.bufferedAmount && Date.now() - this.asked < 30e3) {
+    const n = Date.now();
+    // a slow line that is still sending or still bringing something is not a dead one, for half a minute
+    // and while a board is still on its way, the answer waits behind it
+    const busy = ws.bufferedAmount || n - this.heard < WAIT || this.status !== 'on';
+    if (busy && n - this.asked < MOST_WAIT) {
       this.pt = window.setTimeout(() => this.late(ws), 3000);
       return;
     }
+    this.wait = Math.min(MOST_WAIT, this.wait * 2);
     this.cut?.();
   }
   /** There is something here that the server does not have, as far as the page can tell: made without a connection, waiting to be sent, or sent and not answered yet. */
@@ -331,6 +342,7 @@ export class Net {
       const k = dec.readVarUint(d);
       if (k === PING) {
         const again = this.more;
+        if (Date.now() - this.asked < WAIT) this.wait = WAIT;
         this.asked = 0;
         this.agreed();
         clearTimeout(this.pt);
@@ -384,6 +396,7 @@ export class Net {
           this.offset = j.now - Date.now();
           this.epoch = j.epoch;
           this.many(!!j.crowd, !!j.still);
+          atOnce(j.pics);
           this.on.role(j.role);
           this.pings = typeof j.v === 'number';
           if (this.pings && this.owed) this.ask();
@@ -392,8 +405,10 @@ export class Net {
             this.old = old;
             this.on.status();
           }
-        } else if (j.t === 'crowd') this.many(!!j.crowd, !!j.still);
-        else if (j.t === 'role') this.on.role(j.role);
+        } else if (j.t === 'crowd') {
+          this.many(!!j.crowd, !!j.still);
+          atOnce(j.pics);
+        } else if (j.t === 'role') this.on.role(j.role);
         else if (j.t === 'unsaved') {
           this.unsaved = j.on === true;
           this.on.status();
@@ -402,6 +417,9 @@ export class Net {
         else if (j.t === 'talk') dispatchEvent(new Event('kb-talk'));
         else if (j.t === 'door') {
           this.door = j.list;
+          this.on.status();
+        } else if (j.t === 'ai') {
+          this.ai = j.on === true;
           this.on.status();
         } else if (j.t === 'hosts') {
           this.hosts = j.list;

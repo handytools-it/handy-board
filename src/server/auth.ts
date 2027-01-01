@@ -14,7 +14,7 @@ import type { Context } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { all, one, run } from './db';
 import { banned, doorOn, isHost } from './door';
-import { rankOn, ROLES } from './access';
+import { mayAgents, rankOn, ROLES } from './access';
 import { can } from './rbac';
 import { asleep } from './awake';
 import { env } from './env';
@@ -233,7 +233,7 @@ export function enterGuest(c: Context, board: string, link: string, name: string
     );
     return g.wait ? 'wait' : 'in';
   }
-  const wait = doorOn(board) && !(u && userRole(u.id, board));
+  const wait = doorOn(board) && !(u && onList(u.id, board));
   const t = secretToken();
   run(
     'INSERT INTO sessions(hash,guest_id,guest_name,board_id,link_id,expires,as_user,wait) VALUES(?,?,?,?,?,?,?,?)',
@@ -280,7 +280,7 @@ export function knownHere(c: Context, board: string) {
   const u = userBy(account(c)),
     t = getCookie(c, GUEST + board);
   return (
-    !!(u && userRole(u.id, board)) ||
+    !!(u && onList(u.id, board)) ||
     !!(t && one('SELECT 1 FROM sessions WHERE hash=? AND board_id=? AND expires>?', sha(t), board, Date.now()))
   );
 }
@@ -392,6 +392,11 @@ export const parseCookies = (h = '') => {
 export function userRole(uid: string, board: string): Role | null {
   return resting(board) ? null : (ROLES[rankOn(uid, board, { tools: true })] ?? null);
 }
+/** The person has the board on their own list, whether or not their agents may work on it. */
+const onList = (uid: string, board: string) => !resting(board) && rankOn(uid, board) > 0;
+/** The person can open the board, and the owner keeps the agents of other people away from it. */
+export const agentsOff = (uid: string, board: string) => onList(uid, board) && !mayAgents(uid, board);
+
 /** Somebody who looks after the demo looks at a board of a visitor. They only look, and people on the board see them under this name. */
 export const DEMO_HOST = 'Demo host / Prowadzący demo';
 export const hosting = (u: User | undefined, board: string) =>

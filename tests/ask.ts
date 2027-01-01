@@ -776,6 +776,7 @@ await check('agents: add a question with right answers, run it, and read only wh
   assert.ok(prop.s >= 400 && /proposal/.test(JSON.stringify(prop.j)));
   assert.ok(!(await everything(G.edit)).includes('W szkicu'), 'a refused call leaves nothing');
   // the agent of somebody who edits and does not lead: it marks no right answers, through any door, and nothing else of such a call stays
+  assert.equal((await call('POST', `/api/boards/${id}/own-ai`, { on: true }, own)).s, 200);
   const jt = await token('write', jan),
     marks = async () => (await call('GET', `/api/boards/${id}/ask/${qid}/right`, undefined, own)).j.right;
   const bare = (

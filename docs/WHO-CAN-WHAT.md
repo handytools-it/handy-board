@@ -2,7 +2,7 @@
 
 Every function of a board: who may use it, when, and where to find it. The tables are written from the lists the tests run on (`tests/who.ts`, `tests/who-server.ts`), so do not change them here: change the list and run `npx tsx tests/who-doc.ts`. A new button, key, tool, address or setting without a line in the list fails the tests.
 
-There are 133 functions here.
+There are 134 functions here.
 
 ## The rule
 
@@ -359,21 +359,21 @@ A person with an account who opens a link of a board has the rights of the link 
 | Add a standing agent | yes | yes | – | – | – | – | – | with an own key | – | – |
 | Remove a standing agent | yes | began | – | – | began | – | – | yes | – | – |
 | Ask a standing agent in a comment | yes | yes | yes | – | yes | yes | – | yes | – | – |
-| Accept and reject what an agent proposes | yes | yes | – | – | yes | – | – | yes | – | – |
-| Undo what an agent did | yes | yes | – | – | yes | – | – | yes | – | – |
+| Accept and reject what an agent proposes | yes | yes | – | – | – | – | – | yes | – | – |
+| Undo what an agent did | yes | yes | – | – | – | – | – | yes | – | – |
 
 ### When and how
 
 | Function | How | When, and what to know | Checked |
 |---|---|---|---|
-| Write to the built-in assistant | AI; keys: `/` | needs a key or a shared model; for people who look or comment it only answers. server staff looking at the demo: what visitors of the demo wrote goes to no AI. demo account: only with a key of their own | on the server |
+| Write to the built-in assistant | AI; keys: `/` | on a board of somebody else only if its owner allows others their own AI; needs a key or a shared model; for people who look or comment it only answers. server staff looking at the demo: what visitors of the demo wrote goes to no AI. demo account: only with a key of their own | on the server |
 | Connect the program of an agent that is on the same computer | AI → Invite an agent | only in the program for one computer; an agent connects only from that computer, never over the local network or a tunnel | host.ts: agents, tokens and the API answer only on this computer, and keep working there while the tunnel is on; e2e-desk.ts: a program asks for access, the owner answers in the window, the agent works while the tunnel is on |
-| Invite an own agent and talk with it | AI → Invite an agent | the agent can do what its person can; one agent per person at a time | talk.ts: invitation, talk, stop, end (as the owner); who may: who-can.ts |
+| Invite an own agent and talk with it | AI → Invite an agent | on a board of somebody else only if its owner allows others their own AI; the agent can do what its person can; one agent per person at a time | talk.ts: invitation, talk, stop, end (as the owner); who may: who-can.ts |
 | Add a standing agent | AI → Standing agents | demo account: only with a key of their own | on the server |
 | Remove a standing agent | AI → Standing agents |  | on the server |
 | Ask a standing agent in a comment | a comment with its name, like @scribe | it only proposes changes | on the server |
-| Accept and reject what an agent proposes | bar at the bottom, or AI changes; phone: the same; the list of all is in AI changes |  | done in the browser, seen by another person |
-| Undo what an agent did | AI changes; under its answer; phone: guests: Board menu → AI changes |  | done in the browser, seen by another person |
+| Accept and reject what an agent proposes | bar at the bottom, or AI changes; phone: the same; the list of all is in AI changes | a guest who co-hosts may too | done in the browser, seen by another person |
+| Undo what an agent did | AI changes; under its answer; phone: the same; a guest who co-hosts: Board menu → AI changes | a guest who co-hosts may too | done in the browser, seen by another person |
 
 ## Versions
 
@@ -381,14 +381,14 @@ A person with an account who opens a link of a board has the rights of the link 
 
 | Function | Leads | Edits | Comments | Looks | Guest edits | Guest comments | Guest looks | Demo | Staff | Agent |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Save a version, see the saved ones | yes | yes | – | – | yes | – | – | yes | – | – |
+| Save a version, see the saved ones | yes | yes | – | – | – | – | – | yes | – | – |
 | Go back to a saved version | yes | – | – | – | – | – | – | yes | – | – |
 
 ### When and how
 
 | Function | How | When, and what to know | Checked |
 |---|---|---|---|
-| Save a version, see the saved ones | Board menu → Version history |  | done in the browser, seen by another person |
+| Save a version, see the saved ones | Board menu → Version history | a guest who co-hosts may too | done in the browser, seen by another person |
 | Go back to a saved version | Board menu → Version history | what is on the board is saved first; it changes the board for everybody, so it is for those who lead | done in the browser, seen by another person |
 
 ## People and access
@@ -397,13 +397,14 @@ A person with an account who opens a link of a board has the rights of the link 
 
 | Function | Leads | Edits | Comments | Looks | Guest edits | Guest comments | Guest looks | Demo | Staff | Agent |
 |---|---|---|---|---|---|---|---|---|---|---|
-| See who has access | yes | yes | – | – | yes | – | – | yes | – | – |
+| See who has access | yes | yes | – | – | – | – | – | yes | – | – |
 | Links for guests: switch on and off, copy | yes | – | – | – | – | – | – | yes | – | – |
 | Give, change and take access of people with an account | yes | – | – | – | – | – | – | – | – | – |
 | Password for the links: set, change, take off | yes | – | – | – | – | – | – | yes | – | – |
 | Waiting room: switch on, let in, refuse | yes | – | – | – | – | – | – | yes | – | – |
 | Make a person a co-host, or take that away | yes | – | – | – | – | – | – | yes | – | – |
 | Remove a person, take the block off | yes | – | – | – | – | – | – | yes | – | – |
+| Let others use their own AI on the board | yes | – | – | – | – | – | – | yes | – | – |
 | Hand the board over | yes | – | – | – | – | – | – | – | – | – |
 | What people of the space may do | yes | – | – | – | – | – | – | yes | – | – |
 | Let guests reach a board on this computer | yes | – | – | – | – | – | – | yes | – | – |
@@ -412,13 +413,14 @@ A person with an account who opens a link of a board has the rights of the link 
 
 | Function | How | When, and what to know | Checked |
 |---|---|---|---|
-| See who has access | Share | on a private board people with an account who edit also see the e-mail addresses; guests see only names | done in the browser |
+| See who has access | Share | on a private board people with an account who edit also see the e-mail addresses; a guest who co-hosts sees only names | done in the browser |
 | Links for guests: switch on and off, copy | Share | switching a link off puts out everybody who came with it | done in the browser, seen by another person |
 | Give, change and take access of people with an account | Share | demo account: shares only with a link | done in the browser, seen by another person |
 | Password for the links: set, change, take off | Share | only new people are asked for it; whoever was on the board before comes back without it | done in the browser, seen by another person |
 | Waiting room: switch on, let in, refuse | Share; the queue appears on the right |  | done in the browser, seen by another person |
 | Make a person a co-host, or take that away | crown in the list of people, or Share | the person has been let onto the board; a co-host cannot be removed before this is taken away | e2e-cohost.ts: a co-host runs the board, and loses it when it is taken away |
 | Remove a person, take the block off | list of people, or Share | the person leaves at once; the waiting room is switched on | done in the browser, seen by another person |
+| Let others use their own AI on the board | Share | off on every board until whoever owns or manages it switches it on, not a co-host; what is on the board then goes to the AI companies the others chose | who-can.ts: nothing that acts for somebody else reaches a board until its owner allows it |
 | Hand the board over | Share | demo account: shares only with a link. board of a space: a board of a space has no person as its owner | e2e-access.ts: a board can be handed over |
 | What people of the space may do | Share | only a board that lies in a space | e2e-spaces.ts: the owner chooses what people of the space may do; who may: who-can.ts |
 | Let guests reach a board on this computer | Share, or the button at the top of the list of boards | only in the program for one computer, and only on that computer; off at the start, unless the owner chose to connect with the program | host.ts: the tunnel from start to end, and what its guests can reach; local.ts: sharing is off at the start and only the owner can change it |
@@ -554,6 +556,7 @@ What the server checks by itself, whatever the browser says. "began" and "own" a
 | `DELETE …/members/:uid` | Take access from a person with an account | lead |  |  |
 | `POST …/owner` | Hand the board over to another person | lead |  | co-host: only the owner; co-host without an account: only the owner; demo account: a demo account shares only with a link; lead of a space: a board of a space has no person as its owner; manager: a board of a space has no person as its owner |
 | `POST …/space` | Say what people of the space may do on the board | lead |  | co-host: only the owner; co-host without an account: only the owner; owner: only for a board that lies in a space; demo account: only for a board that lies in a space |
+| `POST …/own-ai` | Let others use their own AI on the board | lead |  | co-host: only the owner; co-host without an account: only the owner |
 | `POST …/out` | Show a person out | lead |  |  |
 | `POST …/host` | Make a person a co-host, or take that away | lead |  |  |
 | `POST …/back` | Take the block off | lead |  |  |

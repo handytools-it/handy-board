@@ -157,6 +157,8 @@ let srv = await start(data, PORT);
 const sql = dbOf(data),
   call = caller(B),
   mk = maker(sql);
+// Agents of people who do not manage a board need the owner's yes (who-can.ts tries that). Here every new board has it, so these tests see what the space alone gives and takes
+sql('CREATE TRIGGER yes AFTER INSERT ON boards BEGIN UPDATE boards SET agents=1 WHERE id=new.id; END');
 // `chief` owns the server, `own` is an administrator: a person with a role, who looks after all spaces from outside
 const chiefCk = (
   await call('POST', '/api/setup', {

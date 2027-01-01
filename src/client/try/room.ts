@@ -202,6 +202,8 @@ export class Room {
         ),
       ),
     );
+    // the only person here owns the board, so the AI panel opens (and says what the demo does not have)
+    p.give(msg(9, (e) => enc.writeVarString(e, JSON.stringify({ t: 'ai', on: true }))));
     if (whole) p.give(msg(0, (e) => sync.writeSyncStep2(e, this.doc)));
     this.ch?.postMessage({ t: 'hi', tab: TAB, sv: Y.encodeStateVector(this.doc) });
   }

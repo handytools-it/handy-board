@@ -66,7 +66,14 @@ export const rights = (L: Say): { title: string; rows: Right[] }[] => [
         is: ['add-file', 'add-template', 'add-frame', 'frames-order'],
       },
       { need: 3, what: L('Zwykła blokada elementu', 'The ordinary lock of an element'), is: ['lock'] },
-      { need: 3, what: L('Zapisywanie wersji tablicy', 'Save a version of the board'), is: ['history'] },
+      {
+        need: 3,
+        what: L(
+          'Zapisywanie wersji tablicy (nie goście z linku)',
+          'Save a version of the board (not guests with a link)',
+        ),
+        is: ['history'],
+      },
     ],
   },
   {
@@ -123,6 +130,11 @@ export const rights = (L: Say): { title: string; rows: Right[] }[] => [
           'Changing rights (not possible for a guest with a link), removing people',
         ),
         is: ['members', 'cohost', 'out'],
+      },
+      {
+        need: 5,
+        what: L('Zezwalanie innym na używanie własnego AI', 'Letting others use their own AI'),
+        is: ['own-ai'],
       },
       {
         need: 5,

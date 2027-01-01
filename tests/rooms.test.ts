@@ -1159,6 +1159,25 @@ test('comments are written by the server alone; a change of an agent can only be
       applyOps(t.doc, c.inv!);
       recordChange(t.doc, { ...c, status: 'undone' });
     });
+  // somebody with a link takes part in the meeting and decides nothing about the work of an agent, whatever their browser sends
+  m.set('c1', { ...C('c1')!, status: 'rejected' } as any);
+  assert.equal(C('c1')!.status, 'pending', 'a guest does not reject');
+  m.set('c1', { ...C('c1')!, status: 'accepted', inv: [{ op: 'update', id: 'a', patch: { text: 'a' } }] } as any);
+  assert.equal(C('c1')!.status, 'pending', 'nor accept');
+  m.set('c5', { ...C('c5')!, status: 'undone' } as any);
+  assert.equal(C('c5')!.status, 'applied', 'nor take back');
+  m.delete('c5');
+  assert.equal(C('c5')!.status, 'applied', 'nor clear away');
+  // the same person with an account
+  run(
+    'INSERT INTO users(id,email,name,pass,admin,created) VALUES(?,?,?,?,?,?)',
+    'u2',
+    'ed-said@example.com',
+    'Ed',
+    '',
+    0,
+    1,
+  );
   decide(ed, 'c1', true);
   assert.equal(C('c1')!.status, 'accepted');
   assert.equal(E('a').text, 'od agenta');
@@ -1394,6 +1413,23 @@ test('a page asks "are you there?" and is answered, after what it sent before th
   viewer.ws.say(new Uint8Array([PING]));
   assert.equal(viewer.take().pongs, 1, 'whoever only looks is answered too');
   assert.equal(t.take().pongs, 1, 'and nobody else hears it');
+});
+test('the more people on a board, the fewer pictures each fetches at once; a small group is told nothing new', () => {
+  assert.deepEqual([1, 5, 13, 14, 20, 40, 60, 200].map(R.picturesFor), [6, 6, 6, 5, 4, 2, 1, 1]);
+  for (let n = 7; n <= R.PICTURES; n++) assert.ok(n * R.picturesFor(n) <= R.PICTURES, `${n} people`);
+  const r = board('pics1', [note('a')]),
+    told = (x: Tab) =>
+      x.json
+        .splice(0)
+        .filter((j) => 'pics' in j)
+        .map((j) => j.pics),
+    l = [new Tab(r, true)];
+  assert.deepEqual(told(l[0]), [6]);
+  while (l.length < 13) l.push(new Tab(r, true));
+  assert.deepEqual(told(l[0].take()), [], 'up to 13 people nothing changes');
+  while (l.length < 40) l.push(new Tab(r, true));
+  assert.deepEqual(told(l[39]), [2], 'whoever comes last knows at once');
+  assert.equal(told(l[0].take()).at(-1), 2, 'and the first one is told');
 });
 test('a board that cannot be written down: people on it are told while it lasts, the health check says so after a quarter of a minute, and both end when saving works again', () => {
   const r = board('f2', [note('a')]);

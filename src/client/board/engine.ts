@@ -351,7 +351,7 @@ export class Engine {
       this.emit('meta');
       if (this.ready && !tr.local)
         for (const c of this.changes)
-          if (!old.has(c.id) && c.status === 'applied' && this.can('edit'))
+          if (!old.has(c.id) && c.status === 'applied' && this.decides())
             this.toast(`${c.by}: ${c.note || L('zmiana na tablicy', 'changed the board')}`, {
               label: L('Cofnij', 'Undo'),
               run: () => this.revert(c),
@@ -1386,6 +1386,7 @@ export class Engine {
     return true;
   }
   decide(c: Change, ok: boolean) {
+    if (!this.decides()) return;
     const at = c.ops.flatMap((o) => (o.op === 'add' ? [] : [o.id]));
     if (ok && (this.blocked(at) || this.owned(at))) return;
     if (ok && !this.leads() && c.ops.some((o) => (o.op === 'add' ? o.el.t === 'ask' : this.els.get(o.id)?.t === 'ask')))
@@ -1402,6 +1403,7 @@ export class Engine {
     });
   }
   revert(c: Change) {
+    if (!this.decides()) return;
     const cur = readChange(this.doc, c.id);
     if (!cur?.inv || !['applied', 'accepted'].includes(cur.status)) return;
     const at = cur.inv.flatMap((o) => (o.op === 'add' ? [] : [o.id]));
@@ -1713,6 +1715,14 @@ export class Engine {
   /** Leading the meeting is more than editing the board: the owner of the board, whoever manages it and co-hosts start and end what everybody sees (timer, vote, question, wheel, plan, slides for all, covers). The server holds the same rule, see rooms.ts. */
   leads() {
     return this.role === 'owner';
+  }
+  /** Their own AI on this board: only for whoever manages it, until the owner allows it to others with an account (access.ts). */
+  mayAi() {
+    return this.net.ai && !this.me.guest && !this.me.host;
+  }
+  /** Accepts, rejects and takes back what an agent did. Somebody who came with a link takes part in the meeting and does not decide about it, unless they co-host. */
+  decides() {
+    return this.can('edit') && (!this.me.guest || this.leads());
   }
   planSet(p: Plan) {
     if (!this.leads()) return;

@@ -784,8 +784,8 @@ export const groups = (L: Say): Group[] => [
             '[Undo] and [Redo] are next to the board name (or at the bottom on a phone). They undo only your own changes.',
           ),
           L(
-            'W [Menu tablicy] znajdziesz opcję [Historia wersji]. Nowa wersja zapisuje się automatycznie co 15 minut pracy.',
-            'Open [Board menu] and select [Version history]. A version is saved automatically every 15 minutes of work.',
+            'W [Menu tablicy] znajdziesz opcję [Historia wersji] (goście z linku jej nie mają). Nowa wersja zapisuje się automatycznie co 15 minut pracy.',
+            'Open [Board menu] and select [Version history] (guests with a link do not have it). A version is saved automatically every 15 minutes of work.',
           ),
           L(
             'Przed wprowadzeniem większych zmian możesz kliknąć tam [Zapisz wersję] i nadać jej własną nazwę.',
@@ -843,7 +843,10 @@ export const groups = (L: Say): Group[] => [
           'Every frame is one slide, except covered frames and those marked to be skipped.',
         ),
         steps: [
-          L('Kliknij [Prezentuj].', 'Click [Present].'),
+          L(
+            'Kliknij [Prezentuj]. Jeśli nie prowadzisz tablicy, przycisk nazywa się [Pokaz slajdów u mnie].',
+            'Click [Present]. If you do not lead the board, the button is called [Slides on my screen].',
+          ),
           L(
             'Slajdy przełączasz strzałkami albo `Spacją`, a klawisz `Esc` kończy prezentację.',
             'Move between slides with the arrow keys or `Space`, and press `Esc` to exit.',
@@ -1890,6 +1893,16 @@ export const groups = (L: Say): Group[] => [
           'Zaproszenie dotyczy wyłącznie tej tablicy i jest ważne przez jeden dzień.',
           'The invitation applies only to this board and expires after one day.',
         ),
+        points: [
+          L(
+            'Na cudzą tablicę zaprosisz agenta tylko za zgodą jej właściciela, bo treść tablicy trafia wtedy do wybranej przez Ciebie firmy AI.',
+            'On somebody else’s board you can invite an agent only if its owner agrees, because what is on the board then goes to the AI company you chose.',
+          ),
+          L(
+            'Właściciel włącza to w oknie [Udostępnij] opcją [Inni mogą używać własnego AI]. Na początku jest wyłączona. Dotyczy też asystenta, tokenów i webhooków.',
+            'The owner turns on [Others may use their own AI] in the [Share] window. It starts switched off. It also covers the assistant, tokens and webhooks.',
+          ),
+        ],
         words: L(
           'agent claude code codex zaproszenie mcp robot bot',
           'agent claude code codex invitation mcp robot bot',

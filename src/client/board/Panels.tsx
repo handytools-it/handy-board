@@ -471,17 +471,32 @@ function Sent({ E, ids = [] }: { E: Engine; ids?: string[] }) {
     </div>
   );
 }
-export function AiPanel({
-  E,
-  seed,
-  onClose,
-  onAgent,
-}: {
-  E: Engine;
-  seed: Seed | null;
-  onClose: () => void;
-  onAgent: () => void;
-}) {
+type AiProps = { E: Engine; seed: Seed | null; onClose: () => void; onAgent: () => void };
+/** The talk with AI, or why there is none here: what is on the board goes to an AI company only when its owner agrees. */
+export function AiPanel(p: AiProps) {
+  useBoard(p.E, 'ui');
+  if (p.E.mayAi()) return <AiTalk {...p} />;
+  return (
+    <>
+      <Head title="AI" onClose={p.onClose} />
+      <div className="hint">
+        <p>
+          {L(
+            'Właściciel tej tablicy nie zezwolił innym na używanie własnego AI. Treść tablicy trafiłaby wtedy do firmy, której nie wybrał.',
+            'The owner of this board has not allowed others to use their own AI. What is on the board would then go to a company the owner has not chosen.',
+          )}
+        </p>
+        <p>
+          {L(
+            'Może to zmienić tylko właściciel, w oknie „Udostępnij”.',
+            'Only the owner can change this, in the “Share” window.',
+          )}
+        </p>
+      </div>
+    </>
+  );
+}
+function AiTalk({ E, seed, onClose, onAgent }: AiProps) {
   useBoard(E, 'ui');
   const [ms, setMs] = useState<M[]>(() => talks.get(E.id) ?? []);
   const [q, setQ] = useState('');
@@ -1398,7 +1413,7 @@ export function ChangesPanel({ E, onClose, onAgent }: { E: Engine; onClose: () =
                     {L('Pokaż', 'Show')}
                   </button>
                 )}
-                {c.status === 'pending' && (
+                {E.decides() && c.status === 'pending' && (
                   <>
                     <button className="lk" onClick={() => E.decide(c, true)}>
                       {L('Przyjmij', 'Accept')}
@@ -1408,7 +1423,7 @@ export function ChangesPanel({ E, onClose, onAgent }: { E: Engine; onClose: () =
                     </button>
                   </>
                 )}
-                {(c.status === 'applied' || c.status === 'accepted') && (
+                {E.decides() && (c.status === 'applied' || c.status === 'accepted') && (
                   <button className="lk" onClick={() => E.revert(c)}>
                     {L('Cofnij całość', 'Undo all of it')}
                   </button>
@@ -1425,7 +1440,7 @@ export function ChangesPanel({ E, onClose, onAgent }: { E: Engine; onClose: () =
                 'Every change made by AI shows up here. You can accept, reject or undo each with one click.',
               )}
             </p>
-            {!E.me.guest && (
+            {E.mayAi() && (
               <button className="btn quiet" onClick={onAgent}>
                 <Plug size={17} />
                 {L('Podłącz agenta', 'Connect an agent')}

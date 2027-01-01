@@ -90,7 +90,7 @@ export function PlanPanel({ E, onClose, askAi }: { E: Engine; onClose: () => voi
         .filter((f) => !f.skip)
         .map((f) => ({ id: newId(), title: f.text || L('Krok', 'Step'), min: 5, act: 'talk' as Act, frame: f.id })),
     );
-  const ai = !E.me.guest && !__TRY__;
+  const ai = E.mayAi() && !__TRY__;
   const design = async () => {
     const g = await ask(L('Jaki jest cel warsztatu?', 'What is the workshop for?'), '', {
       text: L(
@@ -299,7 +299,7 @@ export function StepBar({ E, askAi }: { E: Engine; askAi: AskAi }) {
           <LocateFixed size={18} />
         </button>
       )}
-      {lead && !E.me.guest && !__TRY__ && s.act === 'group' && s.frame && E.els.has(s.frame) && (
+      {lead && E.mayAi() && !__TRY__ && s.act === 'group' && s.frame && E.els.has(s.frame) && (
         <button
           className="ib pencil"
           title={L('Pogrupuj z AI', 'Group with AI')}

@@ -286,6 +286,7 @@ const inSpace = await make(lena, true);
 await LOOSE_BOARD(inSpace, lena);
 const demoed = await make(dag);
 await LOOSE_BOARD(demoed, dag);
+sql('UPDATE boards SET agents=1 WHERE id IN (?,?)', main_, inSpace); // the owner lets others bring their own AI
 const EYES: Record<string, [string, () => string, Eye]> = {
   'the owner': [main_, () => olga.ck, { rank: 4, agents: true }],
   'an account that edits': [main_, () => ed.ck, { rank: 3, agents: true }],
@@ -305,7 +306,8 @@ const EYES: Record<string, [string, () => string, Eye]> = {
 };
 /** Why a button the owner has is rightly not there for somebody who may do the same. */
 const MISSING: Record<string, (w: Eye, at: string, name: string) => boolean> = {
-  present: (w, at) => w.rank < 3 && at.startsWith('bar'),
+  present: (w, at, name) => (w.rank < 3 && at.startsWith('bar')) || (w.rank < 4 && name === 'Present'), // who does not lead has "Slides on my screen"
+  open: (w, _at, name) => !!w.guest && name === 'All boards', // a guest has no list to go to
   'copy-out': (w, at) => w.rank < 3 && at.startsWith('bar'),
   'pdf-read': (w, at) => w.rank < 2 && at.startsWith('bar'), // who does not edit has a smaller bar: Present is at the top, the keyboard copies, and the PDF has its own buttons
   lock: (w, at) => w.rank < 4 && at === 'bar locked02', // only whoever manages the board
@@ -377,6 +379,9 @@ const gE = guest(id, 'edit', 'Anna Edits'),
 const O = await page(id, olga.ck),
   A = await page(id, gE.ck),
   C = await page(id, gC.ck);
+sql('INSERT INTO members(board_id,user_id,role) VALUES(?,?,?)', id, ed.id, 'edit');
+/** An account that edits, for what guests do not have. */
+const K = await page(id, ed.ck);
 let V = await page(id, gV.ck);
 let place = 0; /** Puts elements on an empty part of the board, waits until everybody has them, and brings that part to the middle of the screen of `p`. */
 const put = async (p: Page, l: any[], z = 1): Promise<string[]> => {
@@ -754,15 +759,11 @@ const DO: Record<string, () => Promise<any>> = {
     await menu(O, 'Board menu', 'Stop looking under covers');
   },
   'share-see': async () => {
-    await btn(A, 'Share', '.top').click();
-    await A.waitForSelector('dialog[open]:has-text("Olga Owner")');
-    assert.equal(await A.locator('dialog[open] input[type=checkbox]').count(), 0, 'no switches');
-    assert.equal(
-      await A.locator('dialog[open]:has-text("@example.com")').count(),
-      0,
-      'a guest sees names, not addresses',
-    );
-    await A.keyboard.press('Escape');
+    assert.equal(await A.locator('.top [aria-label="Share"]').count(), 0, 'nothing for a guest to do there');
+    await btn(K, 'Share', '.top').click();
+    await K.waitForSelector('dialog[open]:has-text("Olga Owner")');
+    assert.equal(await K.locator('dialog[open] input[type=checkbox]').count(), 0, 'no switches');
+    await K.keyboard.press('Escape');
   },
   'timer-mute': async () => {
     await meta(
@@ -1595,7 +1596,7 @@ const DO: Record<string, () => Promise<any>> = {
       V,
       [1, 2].map((n) => ({ t: 'frame', text: 'Slide ' + n, w: 480, h: 270, x: n * 600, color: 'white', ord: n })),
     );
-    await btn(V, 'Present', '.top').click();
+    await btn(V, 'Slides on my screen', '.top').click();
     await V.waitForSelector('.slides');
     assert.equal(await st(V, 'E.present'), 0);
     await V.keyboard.press('ArrowRight');
@@ -1634,7 +1635,7 @@ const DO: Record<string, () => Promise<any>> = {
     await O.mouse.up();
     await O.keyboard.press('Escape');
     await O.waitForSelector('.top');
-    await btn(A, 'Present', '.top').click();
+    await btn(A, 'Slides on my screen', '.top').click();
     await A.waitForSelector('.slides');
     await A.keyboard.press('l');
     assert.equal(await st(A, 'E.laser'), false, 'no pointer for somebody who does not lead');
@@ -1647,7 +1648,7 @@ const DO: Record<string, () => Promise<any>> = {
     for (const p of [V, C, A]) await p.waitForSelector('.slides:has-text("Olga Owner")');
     await O.keyboard.press('Escape');
     for (const p of [V, C, O, A]) await p.waitForSelector('.top');
-    await btn(A, 'Present', '.top').click();
+    await btn(A, 'Slides on my screen', '.top').click();
     await A.waitForSelector('.slides');
     assert.equal(
       await A.locator('.slides button:has-text("Lead")').count(),
@@ -1901,45 +1902,67 @@ const DO: Record<string, () => Promise<any>> = {
   // agents, versions, access
   drafts: async () => {
     await agent('propose', 'Draft one');
-    await A.waitForSelector('.dbar, .bars :text("Accept")');
+    await K.waitForSelector('.dbar, .bars :text("Accept")');
     await sees(V, 'E.drafts().length === 1');
-    assert.equal(await V.locator('.bars button:has-text("Accept")').count(), 0);
+    for (const p of [V, A]) assert.equal(await p.locator('.bars button:has-text("Accept")').count(), 0);
+    // a guest who edits does not decide about the work of an agent, also not by hand
+    await sees(A, 'E.drafts().length === 1');
+    for (const ok of [true, false]) {
+      await st(A, `(E.decide(E.drafts()[0], ${ok}), 1)`).catch(() => {});
+      await sleep(300);
+      await sees(A, 'E.drafts().length === 1');
+      assert.equal(await st(O, 'E.drafts().length'), 1);
+    }
     assert.ok(!(await st(V, "E.all.some((e) => e.text === 'Draft one')")));
-    await A.locator('.bars button:has-text("Accept")').click();
+    await K.locator('.bars button:has-text("Accept")').click();
     await sees(V, "E.all.some((e) => e.text === 'Draft one')");
     await agent('propose', 'Draft two');
-    await A.locator('.bars button:has-text("Reject")').click();
+    await K.locator('.bars button:has-text("Reject")').click();
     await sees(V, "E.drafts().length === 0 && !E.all.some((e) => e.text === 'Draft two')");
   },
   'agent-undo': async () => {
     await agent('write', 'Straight in');
     await sees(V, "E.all.some((e) => e.text === 'Straight in')");
-    await panel(A, () => menu(A, 'Board menu', 'AI changes'));
-    await A.locator('.panel .li:has-text("Straight in") button:has-text("Undo all of it")').click();
+    await sees(A, "E.all.some((e) => e.text === 'Straight in')");
+    await st(A, "(E.revert(E.changes.find((c) => c.note === 'Straight in')), 1)");
+    await sleep(300);
+    await sees(A, "E.changes.find((c) => c.note === 'Straight in').status === 'applied'");
+    await panel(K, async () => {
+      await K.locator('.top .btn.ai').click();
+      await K.locator('.aitabs button:has-text("AI changes")').click();
+    });
+    await K.locator('.panel .li:has-text("Straight in") button:has-text("Undo all of it")').click();
     await sees(V, "!E.all.some((e) => e.text === 'Straight in')");
-    await shut(A);
+    await shut(K);
   },
   history: async () => {
     await put(A, [S('In the version')]);
-    await panel(A, () => menu(A, 'Board menu', 'Version history'));
-    await btn(A, 'Save version', '.panel').click();
-    await A.fill('dialog[open] input', 'Before the storm');
-    await btn(A, 'Save', 'dialog[open]').click();
-    await A.waitForSelector('.panel .li:has-text("Before the storm")');
-    assert.equal(await A.locator('.panel .li button').count(), 0, 'going back is for those who lead');
+    await A.locator('.top [aria-label="Board menu"]').click();
+    assert.equal(
+      await A.locator('.mi:has-text("Version history"), .mi:has-text("AI changes")').count(),
+      0,
+      'not for a guest',
+    );
+    await A.keyboard.press('Escape');
+    await panel(K, () => menu(K, 'Board menu', 'Version history'));
+    await btn(K, 'Save version', '.panel').click();
+    await K.fill('dialog[open] input', 'Before the storm');
+    await btn(K, 'Save', 'dialog[open]').click();
+    await K.waitForSelector('.panel .li:has-text("Before the storm")');
+    assert.equal(await K.locator('.panel .li button').count(), 0, 'going back is for those who lead');
     // a version that could not be saved: the button says so instead of doing nothing
     const full = (r: import('playwright').Route) =>
       r.request().method() === 'POST'
         ? r.fulfill({ status: 400, contentType: 'application/json', body: '{"error":"history_full"}' })
         : r.continue();
-    await A.route('**/api/boards/*/history', full);
-    await btn(A, 'Save version', '.panel').click();
-    await A.fill('dialog[open] input', 'No room for this one');
-    await btn(A, 'Save', 'dialog[open]').click();
-    await A.waitForSelector('.toast:has-text("no room for more saved versions")');
-    await A.unroute('**/api/boards/*/history', full);
-    assert.equal(await A.locator('.panel .li:has-text("No room for this one")').count(), 0);
-    await shut(A);
+    await K.route('**/api/boards/*/history', full);
+    await btn(K, 'Save version', '.panel').click();
+    await K.fill('dialog[open] input', 'No room for this one');
+    await btn(K, 'Save', 'dialog[open]').click();
+    await K.waitForSelector('.toast:has-text("no room for more saved versions")');
+    await K.unroute('**/api/boards/*/history', full);
+    assert.equal(await K.locator('.panel .li:has-text("No room for this one")').count(), 0);
+    await shut(K);
   },
   'history-back': async () => {
     const [a] = await put(O, [S('Back again')]);
@@ -2196,11 +2219,14 @@ const FAULTS: Record<string, [string, () => Promise<boolean>]> = {
       const i = await st(O, "E.all.find((e) => e.text === 'Agent, then lock').id");
       await mine(i);
       await until(() => el(A, i, "e.lock === 'owner'"), 'locked');
-      await panel(A, () => menu(A, 'Board menu', 'AI changes'));
-      await A.locator('.panel .li:has-text("Agent, then lock") button:has-text("Undo all of it")').click();
+      await panel(K, async () => {
+        await K.locator('.top .btn.ai').click();
+        await K.locator('.aitabs button:has-text("AI changes")').click();
+      });
+      await K.locator('.panel .li:has-text("Agent, then lock") button:has-text("Undo all of it")').click();
       await sleep(300);
       const undone = !(await st(V, `E.els.has('${i}')`));
-      await shut(A);
+      await shut(K);
       const [a] = await put(O, [S('Before')]);
       assert.equal((await call('POST', `/api/boards/${id}/history`, { label: 'Lock' }, olga.ck)).s, 200);
       const v = (await call('GET', `/api/boards/${id}/history`, undefined, olga.ck)).j.find(

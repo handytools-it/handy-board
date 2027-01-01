@@ -8,6 +8,7 @@ You need an account on the server (in the app on your computer you need none). O
 
 - Only you can write to it. A comment with `@agent` reaches it too, but only if you wrote it.
 - The invitation works for one board and one day. Pressing **End** makes it stop working at once.
+- On a board of somebody else you can do this only after its owner has switched on **Others may use their own AI** under **Share**. It is off on every board, because what is on the board then goes to the AI company you chose. The same switch covers the assistant, tokens, webhooks and standing agents. It stops programs, not people: whoever can read a board can still copy it by hand.
 - The agent has to reach the address of the board. An agent in a cloud cannot reach a board that runs only on your computer.
 
 ## Connect an agent for good

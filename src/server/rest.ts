@@ -7,7 +7,7 @@ import { applyOps, preview } from '../shared/ops';
 import { inFrame } from '../shared/layout';
 import { SOURCE } from '../shared/valid';
 import { TEMPLATES } from '../shared/templates';
-import { limited, userRole } from './auth';
+import { agentsOff, limited, userRole } from './auth';
 import { ANSWERS, Fault } from './answers';
 import { listBoards } from './boards';
 import { inSpace, spaceOf, spacesOf } from './spaces';
@@ -117,6 +117,8 @@ function at(c: Context, need: Level, count = true): { a: Ctx; r: Room; id: strin
   const a = caller(c, count),
     id = c.req.param('id')!;
   const role = !a.boardId || a.boardId === id ? userRole(a.userId, id) : null;
+  if (!role && (!a.boardId || a.boardId === id) && agentsOff(a.userId, id))
+    throw new Err(403, 'agents_off', 'The owner of this board has not allowed other people to use programs on it.');
   if (!role) throw new Err(404, 'not_found', 'No such board, or this token has no access to it.');
   const edit = roleRank[role] >= roleRank.edit;
   if (LV[a.level] < LV[need] || (need !== 'read' && !edit))

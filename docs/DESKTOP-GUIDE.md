@@ -128,6 +128,26 @@ If you already use `cloudflared` for something else: Handy Board never reads or 
 
 ## How many people
 
+Nobody is refused because of the size of the group. These are the sizes we recommend:
+
+| How you share | Works well | Above that |
+| --- | --- | --- |
+| Same network | up to 40 people | may be unstable; the Wi-Fi decides |
+| Ready-made tunnel: Cloudflare | up to 40 people | may be unstable, above all with many photos |
+| Ready-made tunnel: Pinggy | up to 20 people | changes show late, photos come very slowly |
+| Your own permanent address | up to 40 people | may be unstable when your upload is slow |
+| Your own server | up to 40 people | still works with 200, with fewer live movements |
+
+What changes these numbers:
+
+- **Your upload speed.** Everything your guests see leaves through your internet. For 40 people and a board with many photos have 50 Mbit/s of upload; with 20 Mbit/s plan for 20 people, or for a slow start.
+- **Large photos and PDF files.** Notes weigh almost nothing. Forty photos of 3 MB for 40 people are almost 5 GB when everybody looks at them from close up.
+- **Everybody coming in at the same moment.** The board opens first, then small copies of the pictures, then the sharp ones. In a large group each person fetches fewer pictures at once, so that there is room for everybody.
+
+If you expect more people than in the table, put the board on a server, or let people in a few minutes before the start.
+
+### Tried with real tunnels
+
 We tried it on 31 December 2026 with simulated guests, a third of them changing something all the time. The board ran on a Mac in Poland and on a Windows computer in the United States.
 
 | | Cloudflare | Pinggy |
@@ -138,6 +158,22 @@ We tried it on 31 December 2026 with simulated guests, a third of them changing 
 | A 3 MB photo for 20 people | 1 to 4 s | about 18 s |
 
 Handy Board itself used 1 to 2 percent of one processor core. The upload speed of your internet matters much more. Cloudflare is the one for a workshop; Pinggy is for showing something quickly to a few people. Add large photos before the meeting.
+
+### Everybody at the same moment, on a large board
+
+This part is simulated, not tried on a real tunnel. On 1 January 2027 we put a pretend tunnel in front of the board on one Mac: at most 200 requests at once, a limited upload and a small delay. The board had 3400 elements, 40 photos of about 3 MB and a page of a PDF. Everybody opened the link within two seconds. The time is for the last person:
+
+| | The board is there | All pictures, small copies |
+| --- | --- | --- |
+| 20 people, 20 Mbit/s of upload | 8 s | 26 s |
+| 20 people, 50 Mbit/s | 4 s | 13 s |
+| 40 people, 20 Mbit/s | 10 s | 47 s |
+| 40 people, 50 Mbit/s | 5 s | 21 s |
+| 60 people, 50 Mbit/s | 7 s | 29 s |
+
+Nobody was refused or dropped, and the people already working saw each other's changes within half a second, at times after 0.7 s. Sharp versions of all 40 photos take longer: for 20 people about a minute at 50 Mbit/s, for 40 people more than a minute and a half. When the connection broke for everybody at once, all came back, most within a few seconds, the last after half a minute.
+
+The sizes in the first table follow from both: what we tried with real tunnels and this simulation. A group on the same Wi-Fi and your own address were not tried with 40 real people.
 
 ## Your own permanent address
 
@@ -169,7 +205,7 @@ To go back, put the old name servers in again and turn DNSSEC on.
 
 1. Press the button at the top of the list of boards and open **A permanent address in your own domain**.
 2. Type the address, for example `board.example.com`, and press **Connect with Cloudflare**.
-3. A page of Cloudflare opens in the browser. Pick your domain and press **Authorize**.
+3. A page of Cloudflare opens in the browser. Click the name of your domain in the table. Only then the **Authorize** button appears: press it.
 
 The program makes the tunnel and the address and starts the tunnel by itself. A new address needs a certificate from Cloudflare first. We waited about four minutes with a domain bought the same day (30 December 2026); until then the window says that it is being prepared.
 

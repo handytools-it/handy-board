@@ -2,6 +2,13 @@
 
 What is new for people who run or use the board. The newest version is on top. Before an update make a backup: `./deploy/backup.sh`.
 
+## 1.0.4 (1 January 2027)
+
+- **Your board and the AI of other people:** nobody but the person who owns or manages a board can bring an agent, the assistant, a token or a webhook to it, until you switch on **Others may use their own AI** under **Share**. It is off on every board, **also on the ones you have now**: if a colleague's agent or program works on your board, switch it on.
+- **Guests with a link** no longer accept, reject or undo what an agent did. Their menu is shorter: no window about access, no version history, and the slides button says that only they see the slides.
+- **Everybody coming in at once:** forty people can open a large board full of photos at the same moment, also through a free tunnel. Small copies of the pictures come first, and a large group shares the line instead of blocking it. The sharing window says how many people each way is good for; more in [the guide](docs/DESKTOP-GUIDE.md#how-many-people).
+- **Smaller ones:** the slide counter stays in one line on a phone, and keyboard shortcuts are not offered there. While the app waits for Cloudflare, it says that the **Authorize** button appears only after you click your domain.
+
 ## 1.0.3 (1 January 2027)
 
 Fixes after a third review and long tests. **If you run your own server, update it.**
