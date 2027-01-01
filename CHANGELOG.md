@@ -12,7 +12,7 @@ Fixes after a third review and long tests. **If you run your own server, update 
 - **Workshops:** deleting an earlier step of a running plan leaves the running step alone. A PDF never shows what lies under a covered frame, also while the host looks under the covers. Cutting a frame or a table takes along what lies on it.
 - **After a crash or with a full disk:** answers to a question stay until the result is saved, a tab that comes back keeps its work until the server has written it down, and programs that follow a new board are told to read it again.
 - **Copies and webhooks:** a copy read back keeps long comment threads, and comments and the plan of a board without elements. A webhook sends after a restart what had not arrived before it.
-- **For administrators:** the Docker image is scanned for known holes every week.
+- **For administrators:** the Docker image is scanned for known holes every week, and it no longer contains npm, corepack and yarn, which the program does not use.
 
 ## 1.0.2 (1 January 2027)
 

@@ -14,6 +14,8 @@ LABEL org.opencontainers.image.title="Handy Board" org.opencontainers.image.sour
 # The program looks for these files by name and only when a text needs them (src/server/fonts.ts). Their licences are in /usr/share/doc of each package.
 ARG FONTS="fonts-noto-color-emoji fonts-noto-core fonts-noto-cjk"
 RUN apt-get update && apt-get install -y --no-install-recommends $FONTS && rm -rf /var/lib/apt/lists/*
+# npm, corepack and yarn come with the image of Node. The running program never uses them, and holes are found in their many packages, so they go
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn* /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=3030 HOST=0.0.0.0
 COPY --from=build /app/dist ./dist
