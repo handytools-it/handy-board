@@ -1121,6 +1121,7 @@
   "This change is about a cover, the lock of the owner or a question. Somebody who leads the board decides about it.": "This change is about a cover, the lock of the owner or a question. Somebody who leads the board decides about it.",
   "This change is about somebody else’s private note. Its author or the host decides.": "This change is about somebody else’s private note. Its author or the host decides.",
   "This proposal is about a question. Somebody who leads the board accepts it.": "This proposal is about a question. Somebody who leads the board accepts it.",
+  "Undone. What somebody changed after the agent has stayed.": "Undone. What somebody changed after the agent has stayed.",
   "Everyone on the board now sees your slides.": "Everyone on the board now sees your slides.",
   "Everyone now sees what you see.": "Everyone now sees what you see.",
   "{1} is presenting.": "{1} is presenting.",

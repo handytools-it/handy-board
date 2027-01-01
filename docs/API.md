@@ -158,7 +158,7 @@ When your program has an address the server can reach, it does not have to ask. 
 { "event": "changes", "board_id": "…", "board_title": "…", "url": "https://board.example.com/b/…", "since": 1284, "cursor": 1291, "more": false, "reset": false, "changes": [ … ], "at": 1799746200000 }
 ```
 
-`changes` looks the same as above. Answer with any `2xx` within 5 seconds. If you do not, the same changes come again, together with newer ones. After a few failures the server waits for the next change. When the server restarts, it forgets what was not delivered, so ask `/changes?since=` with your last `cursor` when your program starts.
+`changes` looks the same as above. Answer with any `2xx` within 5 seconds. If you do not, the same changes come again, together with newer ones. After a few failures the server waits for the next change. After a restart the server sends what was not delivered once more. Your own program may have been off for long, so when it starts, ask `/changes?since=` with your last `cursor`.
 
 **Check the signature.** Anybody can send something to your address. `X-HandyBoard-Signature` is `sha256=` plus an HMAC-SHA256 made with the secret you saw when you added the address:
 

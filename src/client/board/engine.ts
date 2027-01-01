@@ -42,6 +42,7 @@ import {
   kept,
   readThread,
   recordChange,
+  undoOps,
   threadsMap,
 } from '../../shared/ops';
 import { MAX_TEXT, type Live, cleanEl, cleanPeer } from '../../shared/valid';
@@ -1406,10 +1407,18 @@ export class Engine {
     const at = cur.inv.flatMap((o) => (o.op === 'add' ? [] : [o.id]));
     const all = [...cur.ops, ...cur.inv];
     if (this.blocked(at) || this.owned(at) || this.forLeader(all) || this.forAuthor(all)) return;
+    const back = undoOps(cur, this.els);
     this.act(() => {
-      applyOps(this.doc, cur.inv as Op[]);
+      applyOps(this.doc, back.ops);
       recordChange(this.doc, { ...cur, status: 'undone' });
     });
+    if (back.kept.length)
+      this.toast(
+        L(
+          'Cofnięte. Zostało to, co ktoś zmienił już po agencie.',
+          'Undone. What somebody changed after the agent has stayed.',
+        ),
+      );
   }
   changeBox(c: Change): Box | null {
     const m = new Map(this.els);
@@ -1481,9 +1490,13 @@ export class Engine {
     };
     this.anim = requestAnimationFrame(step);
   }
-  content() {
+  /** The board as everybody has it: what lies under a cover is left out, also while the host looks under the covers. For files that leave the board. */
+  outside(): El[] {
+    return this.hidden.size ? this.all.filter((e) => !this.hidden.has(e.id)) : this.all;
+  }
+  content(of = this.order) {
     return union(
-      this.order.map((e) => {
+      of.map((e) => {
         const b = bounds(e, this.get);
         return e.t === 'frame' ? { ...b, y: b.y - 30, h: b.h + 30 } : b;
       }),
@@ -3245,7 +3258,10 @@ export class Engine {
   cut(): string {
     const s = this.copy();
     if (!this.can('edit')) this.idleKey();
-    else if (this.clip.length === this.withKids(this.sel).length) this.remove();
+    else {
+      const all = this.withKids(this.sel).map((e) => e.id);
+      if (this.clip.length === all.length) this.remove(all);
+    }
     return s;
   }
   copy(): string {

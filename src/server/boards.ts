@@ -83,7 +83,7 @@ export function threadsFromFile(list: unknown, has: (el: string) => boolean): Th
         ? {
             ...raw,
             msgs: (raw as any).msgs
-              .slice(0, 500)
+              .slice(0, 5000)
               .map((m: any) => (m && typeof m === 'object' ? { ...m, id: newId() } : m)),
           }
         : raw,
@@ -176,7 +176,7 @@ export function createBoard(
   const steps = o.els ? [] : stepsOf(t, els);
   const now = Date.now();
   run(
-    'INSERT INTO boards(id,title,owner_id,created,updated,doc,author) VALUES(?,?,?,?,?,?,?)',
+    'INSERT INTO boards(id,title,owner_id,created,updated,doc,author,jdoc) VALUES(?,?,?,?,?,?,?,0)',
     id,
     title,
     o.space ?? owner,

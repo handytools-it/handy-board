@@ -73,6 +73,51 @@ export function retype(t: Y.Text, v: string) {
   if (old.length - a - b > 0) t.delete(a, old.length - a - b);
   if (v.length - a - b > 0) t.insert(a, v.slice(a, v.length - b));
 }
+/** The same for a text too long to compare every word with every other: words that appear once on both sides, in the same order, hold the text together, and only what lies between two of them is compared. */
+function bigHunks(a: string[], b: string[], s: number, z: number): [number, number, string[]][] {
+  const A = a.slice(s, a.length - z),
+    B = b.slice(s, b.length - z);
+  const once = (l: string[]) => {
+    const m = new Map<string, number>();
+    l.forEach((w, i) => m.set(w, m.has(w) ? -1 : i));
+    return m;
+  };
+  const inA = once(A),
+    inB = once(B);
+  // the longest run of such words that keeps its order on both sides
+  const pair: [number, number][] = [];
+  for (const [w, i] of inA) {
+    const j = inB.get(w) ?? -1;
+    if (i >= 0 && j >= 0) pair.push([i, j]);
+  }
+  pair.sort((p, q) => p[0] - q[0]);
+  const ends: number[] = [],
+    prev: number[] = [];
+  pair.forEach(([, j], n) => {
+    let lo = 0,
+      hi = ends.length;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (pair[ends[m]][1] < j) lo = m + 1;
+      else hi = m;
+    }
+    prev[n] = lo ? ends[lo - 1] : -1;
+    ends[lo] = n;
+  });
+  const keep: [number, number][] = [];
+  for (let n = ends.length ? ends[ends.length - 1] : -1; n >= 0; n = prev[n]) keep.push(pair[n]);
+  keep.reverse();
+  if (!keep.length) return [[s, a.length - z, B]];
+  const out: [number, number, string[]][] = [];
+  let i = 0,
+    j = 0;
+  for (const [x, y] of [...keep, [A.length, B.length] as [number, number]]) {
+    for (const [f, e, w] of hunks(A.slice(i, x), B.slice(j, y))) out.push([s + i + f, s + i + e, w]);
+    i = x + 1;
+    j = y + 1;
+  }
+  return out;
+}
 /** What was changed in a text, word by word: from, to (in words of `a`), and the new words. */
 function hunks(a: string[], b: string[]): [number, number, string[]][] {
   let s = 0,
@@ -83,7 +128,7 @@ function hunks(a: string[], b: string[]): [number, number, string[]][] {
   const h = a.length - s - z,
     w = b.length - s - z;
   if (!h && !w) return [];
-  if (h * w > 4e6) return [[s, a.length - z, b.slice(s, b.length - z)]];
+  if (h * w > 4e6) return bigHunks(a, b, s, z);
   const W = w + 1,
     t = new Uint16Array((h + 1) * W);
   for (let i = h - 1; i >= 0; i--)
@@ -137,6 +182,51 @@ export function merge3(base: string, mine: string, theirs: string): string {
   }
   return out + b.slice(at).join('');
 }
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+/** The same for a table, cell by cell. When one side added or removed rows or columns, the cells the other side changed go in only where the cell still holds what it held before. */
+export function mixCells(was: string[][], now: string[][], cur: string[][]): string[][] {
+  const shape = (c: string[][]) => c.map((r) => r.length).join();
+  if (shape(now) !== shape(was) && shape(cur) !== shape(was)) return now;
+  const mineFixed = shape(now) === shape(was),
+    same = mineFixed && shape(cur) === shape(was);
+  const out = (mineFixed ? cur : now).map((r) => [...r]);
+  was.forEach((r, i) =>
+    r.forEach((w, j) => {
+      const change = str((mineFixed ? now : cur)[i]?.[j]);
+      if (change === w || out[i]?.[j] === undefined) return;
+      if (same) out[i][j] = merge3(w, change, out[i][j]);
+      else if (out[i][j] === w) out[i][j] = change;
+    }),
+  );
+  return out;
+}
+/** Fields that hold something several people write in: two versions of them are put together instead of one of them winning. */
+export const MIXED: ReadonlySet<string> = new Set(['text', 'desc', 'cells']);
+/** How far two versions of such a field are from each other: how much writing lies between their common beginning and end. */
+export function apart(a: unknown, b: unknown): number {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    let n = 0;
+    for (let i = 0; i < Math.max(a.length, b.length); i++) n += apart(a[i], b[i]);
+    return n;
+  }
+  const x = str(a),
+    y = str(b),
+    n = Math.min(x.length, y.length);
+  let p = 0,
+    q = 0;
+  while (p < n && x[p] === y[p]) p++;
+  while (q < n - p && x[x.length - 1 - q] === y[y.length - 1 - q]) q++;
+  return x.length + y.length - 2 * (p + q);
+}
+/** One such field, changed from `was` to `now` by somebody who did not see `cur`. */
+export const mix = (k: string, was: unknown, now: unknown, cur: unknown): unknown =>
+  k === 'cells'
+    ? [was, now, cur].every((c) => Array.isArray(c) && c.every((r) => Array.isArray(r)))
+      ? mixCells(was as string[][], now as string[][], cur as string[][])
+      : now
+    : typeof now === 'string'
+      ? merge3(str(was), now, str(cur))
+      : now;
 export function patchEl(d: Y.Doc, id: string, patch: Partial<El>) {
   const m = elsMap(d).get(id);
   if (!(m instanceof Y.Map)) return;
@@ -202,6 +292,52 @@ export function undoes(ops: Op[], inv: Op[]): boolean {
     if (i-- < 0) return false;
   }
   return true;
+}
+/** What a person moves or what the program sets by itself. An element an agent added may still be taken back after that; after anything else it holds somebody's work. */
+const LOOSE = new Set(['id', 'x', 'y', 'w', 'h', 'z', 'rx', 'n']);
+/** Takes a change back without taking back what people did after it: a field somebody has changed since stays theirs, in a text and a table only the words of the change go. `kept` names elements where something was left because of that. */
+export function undoOps(c: Pick<Change, 'ops' | 'inv'>, els: Map<string, El>): { ops: Op[]; kept: string[] } {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  // how the change left every element it touched
+  const left = new Map<string, Record<string, unknown>>();
+  for (const o of c.ops)
+    if (o.op === 'add') left.set(o.el.id, { ...o.el });
+    else if (o.op === 'update') left.set(o.id, { ...left.get(o.id), ...o.patch });
+  // and how it was before
+  const back = new Map<string, Op>();
+  for (const o of c.inv ?? []) {
+    const id = o.op === 'add' ? o.el.id : o.id,
+      b = back.get(id);
+    if (o.op !== 'update' || !b) back.set(id, structuredClone(o));
+    else if (b.op === 'update') Object.assign(b.patch, o.patch);
+    else if (b.op === 'add') for (const [k, v] of Object.entries(o.patch)) (b.el as any)[k] = v ?? undefined;
+  }
+  const ops: Op[] = [],
+    kept: string[] = [];
+  for (const [id, o] of back) {
+    const cur = els.get(id) as Record<string, unknown> | undefined,
+      was = left.get(id) ?? {};
+    if (o.op === 'add') {
+      if (!cur) ops.push(o);
+      continue;
+    }
+    if (!cur) continue;
+    if (o.op === 'delete') {
+      if ([...new Set([...Object.keys(cur), ...Object.keys(was)])].every((k) => LOOSE.has(k) || same(cur[k], was[k])))
+        ops.push(o);
+      else kept.push(id);
+      continue;
+    }
+    const patch: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(o.patch))
+      if (same(cur[k], was[k])) patch[k] = v;
+      else {
+        kept.push(id);
+        if (MIXED.has(k) && !same(cur[k], v)) patch[k] = mix(k, was[k] ?? '', cur[k] ?? '', v ?? '');
+      }
+    if (Object.keys(patch).length) ops.push({ op: 'update', id, patch: patch as Partial<El> });
+  }
+  return { ops, kept: [...new Set(kept)] };
 }
 export function recordChange(d: Y.Doc, c: Change) {
   const m = changesMap(d);

@@ -91,6 +91,10 @@ export class Journal {
       for (const k of ['text', 'desc', 'who', 'due', 'tags']) p.fields.add(k);
     }
   }
+  /** Nothing waits to be written down. */
+  get done() {
+    return !this.wait.size;
+  }
   /** Writes down what waited and gives the current cursor. Runs before every answer, so a cursor is never behind the content next to it. */
   flush(): number {
     clearTimeout(this.timer);

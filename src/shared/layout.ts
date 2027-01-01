@@ -125,18 +125,17 @@ export function arrange(
     cw[c] = Math.max(cw[c] ?? 0, e.w);
     rh[r] = Math.max(rh[r] ?? 0, e.h);
   });
-  return o.map((e, i) => {
-    const c = i % n,
-      r = Math.floor(i / n);
-    return {
-      op: 'update',
-      id: e.id,
-      patch: {
-        x: Math.round(x0 + cw.slice(0, c).reduce((a, b) => a + b + gap, 0)),
-        y: Math.round(y0 + rh.slice(0, r).reduce((a, b) => a + b + gap, 0)),
-      },
-    };
-  });
+  const from = (l: number[]) => {
+    let at = 0;
+    return l.map((v) => (at += v + gap) - v - gap);
+  };
+  const xs = from(cw),
+    ys = from(rh);
+  return o.map((e, i) => ({
+    op: 'update',
+    id: e.id,
+    patch: { x: Math.round(x0 + xs[i % n]), y: Math.round(y0 + ys[Math.floor(i / n)]) },
+  }));
 }
 
 /** Moves items into new titled frames, side by side. */

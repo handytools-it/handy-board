@@ -366,7 +366,7 @@ function placed(
     const t = work.get(res(i.near));
     if (!t || t.t === 'line') throw new ToolError(`"${i.near}" is not an element to put things next to.`);
     const all = [...work.values()];
-    const bg = places(all, G).get(t.id)?.on;
+    const bg = places(all, G, [t]).get(t.id)?.on;
     const fr = bg
       ? undefined
       : all

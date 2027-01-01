@@ -34,6 +34,7 @@ import {
   type DocKind,
   type Piece,
 } from '../../shared/doc';
+import { merge3 } from '../../shared/ops';
 import { L } from '../i18n';
 
 // The document is edited the way it looks. Every line is one <div data-k="kind" data-l="list depth">, with <b> and <i> inside.
@@ -185,6 +186,8 @@ function caretEnd(b: HTMLElement) {
 
 export function DocEditor({ E, e }: { E: Engine; e: El }) {
   const r = useRef<HTMLDivElement>(null);
+  /** `typed`: the text as this editor last had it; `kept`: the text of the element after that; `apart`: somebody else has changed it since, so the two differ. */
+  const had = useRef({ typed: '', kept: '', apart: false });
   const ed = E.editing!;
   const big = E.docBig;
   const z = big ? Math.max(0.6, Math.min(1.7, Math.min(innerWidth - 24, 1000) / e.w)) : E.cam.z;
@@ -233,7 +236,15 @@ export function DocEditor({ E, e }: { E: Engine; e: El }) {
     }
     dress(d, zr.current);
     E.typing();
-    E.patch([ed.id], { text: docText(read(d)) }, false);
+    // what somebody else wrote here meanwhile (after a break in the network) stays: then only the difference since the last key goes in
+    const now = docText(read(d)),
+      cur = E.els.get(ed.id)?.text ?? '',
+      h = had.current;
+    if (now === h.typed) return look();
+    if (cur !== h.kept) h.apart = true;
+    const text = h.apart ? merge3(h.typed, now, cur) : now;
+    E.patch([ed.id], { text }, false);
+    had.current = { typed: now, kept: E.els.get(ed.id)?.text ?? text, apart: h.apart };
     look();
   };
   useLayoutEffect(() => {
@@ -241,6 +252,7 @@ export function DocEditor({ E, e }: { E: Engine; e: El }) {
     d.replaceChildren(...docBlocks(e.text ?? '').map(blockEl));
     tidy(d);
     dress(d, zr.current);
+    had.current = { typed: docText(read(d)), kept: e.text ?? '', apart: false };
     d.focus({ preventScroll: true });
     caretEnd(d.lastElementChild as HTMLElement);
     try {

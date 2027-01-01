@@ -117,6 +117,7 @@ export function startAsk(r: Room, id: string, who: string) {
   if (!ready(e)) throw new Fail('ask_empty', 400);
   run('DELETE FROM ask_answers WHERE board_id=? AND el=?', r.id, id);
   write(r, e, { st: 'on', n: 0, host: who, res: undefined, right: undefined });
+  r.save(); // an answer may come at once, and answers of a question that is not open on the disk would be thrown away after a crash
 }
 export function showAsk(r: Room, id: string, who: string, role: Role) {
   const e = el(r, id);

@@ -11,7 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Y from 'yjs';
 import { fit, textW, wrap } from '../src/shared/text';
-import { gridSpot, overlaps as meet } from '../src/shared/geometry';
+import { finder, gridSpot, inside, overlaps as meet } from '../src/shared/geometry';
 import { parseMermaid, layoutGraph, outlineToTree, mindGraph, cluster, arrange, freeSpot } from '../src/shared/layout';
 import { applyOps, elsMap, patchEl, putEl, readAll, readThreads, threadsMap, tidyThreads } from '../src/shared/ops';
 import * as enc from 'lib0/encoding';
@@ -3465,4 +3465,26 @@ test('the search for a free place finds the same place as trying each one, and n
   const t = Date.now();
   for (let i = 0; i < 50; i++) assert.equal(gridSpot(180, 180, full, { x: 0, y: 0, w: 1e6, h: 1e6 }, 20, 14), null);
   assert.ok(Date.now() - t < 2000, `${Date.now() - t} ms`);
+});
+test('looking things up by place gives the same pairs and the same things at a point as looking at everything', () => {
+  let seed = 7;
+  const r = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let k = 0; k < 150; k++) {
+    const W = 200 + r(6000),
+      l = Array.from({ length: 1 + r(120) }, () => {
+        const big = r(5) ? 300 : 3000;
+        return { x: r(W) - W / 2, y: r(W) - W / 2, w: 10 + r(big), h: 10 + r(big) };
+      }),
+      f = finder(l),
+      p = { x: r(W) - W / 2, y: r(W) - W / 2 },
+      at = new Set(f.at(p)),
+      met = new Set<string>();
+    f.pairs(30, (i, j) => met.add([Math.min(i, j), Math.max(i, j)].join()));
+    l.forEach((b, i) => {
+      if (inside(p, b)) assert.ok(at.has(i), 'a box at this point is missing');
+      for (let j = i + 1; j < l.length; j++)
+        if (overlaps(b, l[j], 30)) assert.ok(met.has([i, j].join()), 'a pair is missing');
+    });
+  }
+  assert.deepEqual(finder([]).at({ x: 0, y: 0 }), []);
 });

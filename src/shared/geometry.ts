@@ -417,3 +417,51 @@ export const frameHeader = (e: El, zoom: number): Box => ({
   w: Math.min(e.w, 400 / zoom),
   h: 30 / zoom,
 });
+/** Finds boxes by where they are, so that asking about one place does not mean looking at every element of the board. `at` gives the numbers of the boxes that may lie at a point, `pairs` calls back for every two boxes that may touch when each is made bigger by `gap` (a pair can come more than once). Both can name a few too many, never too few. */
+export function finder(boxes: Box[]) {
+  const all = union(boxes) ?? { x: 0, y: 0, w: 0, h: 0 };
+  const side = Math.max(20, Math.sqrt((Math.max(1, all.w) * Math.max(1, all.h)) / Math.max(1, boxes.length)));
+  const row = Math.ceil(all.w / side) + 3;
+  const col = (x: number) => Math.floor((x - all.x) / side) + 1,
+    key = (cx: number, cy: number) => cy * row + cx;
+  const cells = new Map<number, number[]>(),
+    wide: number[] = [],
+    none: number[] = [];
+  const span = (b: Box, gap = 0) => [
+    col(b.x - gap),
+    Math.floor((b.y - gap - all.y) / side) + 1,
+    col(b.x + b.w + gap),
+    Math.floor((b.y + b.h + gap - all.y) / side) + 1,
+  ];
+  const isWide = (b: Box) => {
+    const [x0, y0, x1, y1] = span(b);
+    return (x1 - x0 + 1) * (y1 - y0 + 1) > 64;
+  };
+  boxes.forEach((b, i) => {
+    if (isWide(b)) return void wide.push(i);
+    const [x0, y0, x1, y1] = span(b);
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const l = cells.get(key(x, y));
+        if (l) l.push(i);
+        else cells.set(key(x, y), [i]);
+      }
+  });
+  return {
+    at: (p: Pt): number[] => {
+      if (p.x < all.x || p.y < all.y || p.x > all.x + all.w || p.y > all.y + all.h) return none;
+      const l = cells.get(key(col(p.x), Math.floor((p.y - all.y) / side) + 1)) ?? none;
+      return wide.length ? l.concat(wide) : l;
+    },
+    pairs: (gap: number, f: (i: number, j: number) => void) => {
+      boxes.forEach((b, i) => {
+        for (const j of wide) if (j !== i) f(i, j);
+        if (isWide(b)) return;
+        const [x0, y0, x1, y1] = span(b, gap);
+        for (let y = y0; y <= y1; y++)
+          for (let x = Math.max(0, x0); x <= Math.min(row - 1, x1); x++)
+            for (const j of cells.get(key(x, y)) ?? none) if (j > i) f(i, j);
+      });
+    },
+  };
+}

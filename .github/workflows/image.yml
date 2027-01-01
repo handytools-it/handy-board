@@ -1,0 +1,26 @@
+# Builds the Docker image and looks in it for known holes, also in the packages of the system it stands on. Once a week, because holes are found in old packages too, and whenever something in the image changes.
+name: image scan
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, package-lock.json, .github/workflows/image.yml]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: docker build --pull -t handy-board:scan .
+      # fails only on serious holes that already have a fix: then the image has to be built again or a library updated
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: handy-board:scan
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'

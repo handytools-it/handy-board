@@ -71,13 +71,17 @@ export function PlanPanel({ E, onClose, askAi }: { E: Engine; onClose: () => voi
   const on = !!p.on;
   const total = p.steps.reduce((a, s) => a + s.min, 0);
   const lead = E.leads();
-  const save = (steps: Step[]) =>
+  // the running step is found again by what it is, not by its number: steps before it come and go
+  const save = (steps: Step[]) => {
+    const cur = on && p.at !== undefined ? p.steps[p.at]?.id : undefined,
+      at = steps.findIndex((s) => s.id === cur);
     E.planSet({
       ...p,
       steps,
-      at: on && p.at !== undefined ? Math.min(p.at, steps.length - 1) : undefined,
+      at: on && p.at !== undefined ? (at < 0 ? Math.min(p.at, steps.length - 1) : at) : undefined,
       on: on && steps.length > 0,
     });
+  };
   const put = (i: number, c: Partial<Step>) => save(p.steps.map((s, k) => (k === i ? { ...s, ...c } : s)));
   const add = () => save([...p.steps, { id: newId(), title: L('Nowy krok', 'New step'), min: 5, act: 'talk' }]);
   const fromFrames = () =>

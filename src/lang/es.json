@@ -1120,6 +1120,7 @@
   "This change is about a cover, the lock of the owner or a question. Somebody who leads the board decides about it.": "Este cambio trata de una cubierta, del bloqueo de quien es propietario o de una pregunta. Lo decide alguien que dirige el tablero.",
   "This change is about somebody else’s private note. Its author or the host decides.": "Este cambio afecta a una nota privada de otra persona. Lo decide quien la escribió o quien dirige el tablero.",
   "This proposal is about a question. Somebody who leads the board accepts it.": "Esta propuesta trata de una pregunta. La acepta alguien que dirige el tablero.",
+  "Undone. What somebody changed after the agent has stayed.": "Deshecho. Lo que alguien cambió después del agente se ha quedado.",
   "Everyone on the board now sees your slides.": "Todos en el tablero ahora ven tus diapositivas.",
   "Everyone now sees what you see.": "Todos ahora ven lo que tú ves.",
   "{1} is presenting.": "{1} está presentando.",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Additional terms under AGPL section 7: see LICENSE-EXCEPTION (permission) and TRADEMARKS.md (name).
 import type { El } from './types';
-import { bounds, center, inside, overlaps, union, type Box, type Get, gridSpot } from './geometry';
+import { bounds, center, inside, overlaps, union, type Box, type Get, gridSpot, finder } from './geometry';
 import { tableLayout } from './draw';
 
 /** Where people put a thing says what they mean by it. This file reads that: what lies on what, in which table cell, and which notes were put close together. */
@@ -29,8 +29,7 @@ export function cellBox(t: El, row: number, col: number): Box | null {
     h: L.rows[row - 1],
   };
 }
-function cellAt(t: El, p: { x: number; y: number }): { row: number; col: number } {
-  const L = tableLayout(t);
+function cellAt(t: El, p: { x: number; y: number }, L = tableLayout(t)): { row: number; col: number } {
   let col = L.cols.length,
     row = L.rows.length,
     x = t.x,
@@ -76,7 +75,7 @@ export function reseat(
     by = starts(B.rows, n.y);
   const out: { id: string; patch: Partial<El> }[] = [];
   for (const e of kids) {
-    const at = cellAt(t, center(bounds(e, get)));
+    const at = cellAt(t, center(bounds(e, get)), A);
     const r = at.row - 1,
       c = at.col - 1,
       r2 = row(r),
@@ -107,7 +106,7 @@ export function room(t: El, kids: El[], get: Get): { rows: number[]; cols: numbe
   for (const e of kids) {
     if (e.t === 'line') continue;
     const b = bounds(e, get),
-      at = cellAt(t, center(b));
+      at = cellAt(t, center(b), A);
     rows[at.row - 1] = Math.max(rows[at.row - 1], Math.round(b.y + b.h - ay[at.row - 1] + 8));
     cols[at.col - 1] = Math.max(cols[at.col - 1], Math.round(b.x + b.w - ax[at.col - 1] + 8));
   }
@@ -121,30 +120,43 @@ export function rowsFor(t: El, height: number): number[] {
   const k = Math.max(0, height - head) / Math.max(1, body);
   return rows.map((v, i) => (head && i === 0 ? (t.rh?.[0] ?? 0) : Math.round(v * k)));
 }
-/** For every element that lies on a background: which one, and where on it (percent from its left and top edge). A sticker lies on whatever is under it. The smallest background wins. */
-export function places(all: El[], get: Get): Map<string, Place> {
+/** For every element that lies on a background: which one, and where on it (percent from its left and top edge). A sticker lies on whatever is under it. The smallest background wins. `only` asks about some elements instead of all. */
+export function places(all: El[], get: Get, only: El[] = all): Map<string, Place> {
   const out = new Map<string, Place>();
-  const box = new Map(all.map((e) => [e.id, bounds(e, get)]));
-  for (const e of all) {
-    if (e.t === 'frame' || e.t === 'line') continue;
-    const b = box.get(e.id)!,
-      c = center(b);
-    let best: El | null = null;
-    for (const s of all) {
-      if (s.id === e.id || s.t === 'frame' || s.t === 'line' || s.t === 'draw' || s.t === 'stamp') continue;
-      if (e.t !== 'stamp' && !isSurface(s)) continue;
-      const sb = box.get(s.id)!;
-      if (!inside(c, sb) || s.z > e.z) continue;
+  const ask = only.filter((e) => e.t !== 'frame' && e.t !== 'line');
+  if (!ask.length) return out;
+  // a sticker can lie on anything, everything else only on a background, and there are few of those
+  const under = (l: El[]) => {
+    const box = l.map((e) => bounds(e, get));
+    return { l, box, find: finder(box) };
+  };
+  const ground = under(all.filter(isSurface)),
+    any = ask.some((e) => e.t === 'stamp')
+      ? under(all.filter((s) => s.t !== 'frame' && s.t !== 'line' && s.t !== 'draw' && s.t !== 'stamp'))
+      : ground;
+  const tables = new Map<El, ReturnType<typeof tableLayout>>();
+  for (const e of ask) {
+    const b = bounds(e, get),
+      c = center(b),
+      { l, box, find } = e.t === 'stamp' ? any : ground;
+    let best = -1;
+    for (const i of find.at(c)) {
+      const s = l[i],
+        sb = box[i];
+      if (s.id === e.id || !inside(c, sb) || s.z > e.z) continue;
       if (e.t !== 'stamp' && !carries(s, sb, b)) continue;
-      if (!best || area(sb) < area(box.get(best.id)!)) best = s;
+      const d = best < 0 ? -1 : area(sb) - area(box[best]);
+      if (d < 0 || (d === 0 && i < best)) best = i;
     }
-    if (!best) continue;
-    const sb = box.get(best.id)!;
+    if (best < 0) continue;
+    const on = l[best],
+      sb = box[best];
+    if (on.t === 'table' && !tables.has(on)) tables.set(on, tableLayout(on));
     out.set(e.id, {
-      on: best,
+      on,
       left: Math.round(((c.x - sb.x) / Math.max(1, sb.w)) * 100),
       top: Math.round(((c.y - sb.y) / Math.max(1, sb.h)) * 100),
-      ...(best.t === 'table' ? cellAt(best, c) : {}),
+      ...(on.t === 'table' ? cellAt(on, c, tables.get(on)) : {}),
     });
   }
   return out;
@@ -155,8 +167,9 @@ export function together(items: El[], get: Get, gap = 34): El[][] {
   const b = l.map((e) => bounds(e, get));
   const p = l.map((_, i) => i);
   const find = (i: number): number => (p[i] === i ? i : (p[i] = find(p[i])));
-  for (let i = 0; i < l.length; i++)
-    for (let j = i + 1; j < l.length; j++) if (overlaps(b[i], b[j], gap)) p[find(i)] = find(j);
+  finder(b).pairs(gap, (i, j) => {
+    if (overlaps(b[i], b[j], gap)) p[find(i)] = find(j);
+  });
   const g = new Map<number, El[]>();
   l.forEach((e, i) => {
     const r = find(i);
@@ -223,8 +236,13 @@ export function spotNear(w: number, h: number, t: El, all: El[], get: Get, withi
     .filter((e) => e.t !== 'frame' && e.t !== 'line' && e.id !== t.id)
     .map((e) => bounds(e, get))
     .filter((b) => !(area(b) >= area(tb) * 1.8 && inside(center(tb), b)));
+  // only what is within reach of the places tried below
+  const reach = { x: 6 * (w + 20) + w, y: 6 * (h + 20) + h };
+  const close = taken.filter((b) =>
+    overlaps(b, { x: tb.x - reach.x, y: tb.y - reach.y, w: tb.w + 2 * reach.x, h: tb.h + 2 * reach.y }, 8),
+  );
   const free = (x: number, y: number) =>
-    !taken.some((b) => overlaps(b, { x, y, w, h }, 8)) && !overlaps(tb, { x, y, w, h }, 8);
+    !close.some((b) => overlaps(b, { x, y, w, h }, 8)) && !overlaps(tb, { x, y, w, h }, 8);
   // first try to stay on the same background or in the same frame as the neighbour
   for (const keep of within ? [true, false] : [false])
     for (let r = 1; r <= 6; r++)

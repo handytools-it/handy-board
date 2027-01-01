@@ -33,6 +33,8 @@ interface Hook {
   created: number;
   last_at: number | null;
   last_status: number | null;
+  /** kind "changes": the change up to which everything has arrived; kept on the disk, so a restart loses nothing */ sent:
+    number | null;
   admin?: number;
 }
 export const CALL = /@(agent|ai)\b/i;
@@ -152,7 +154,7 @@ const lines = new Map<string, { from: number; timer?: NodeJS.Timeout; busy: bool
 function changed(board: string, before: number) {
   for (const h of all<Hook>("SELECT * FROM hooks WHERE kind='changes' AND board_id=?", board)) {
     let l = lines.get(h.id);
-    if (!l) lines.set(h.id, (l = { from: before, busy: false, more: false, fails: 0 }));
+    if (!l) lines.set(h.id, (l = { from: h.sent ?? before, busy: false, more: false, fails: 0 }));
     if (l.busy) l.more = true;
     else {
       if (l.timer) continue;
@@ -172,6 +174,11 @@ async function push(id: string) {
   l.busy = true;
   l.more = false;
   let next = 0;
+  const came = (cursor: number) => {
+    l.from = cursor;
+    l.fails = 0;
+    run('UPDATE hooks SET sent=? WHERE id=?', cursor, id);
+  };
   try {
     const role = userRole(h.user_id, h.board_id);
     const b = one('SELECT title FROM boards WHERE id=? AND deleted IS NULL', h.board_id);
@@ -181,8 +188,7 @@ async function push(id: string) {
     }
     const f = feed(room(h.board_id), roleRank[role] >= roleRank.edit, l.from, 100);
     if (!f.changes.length && !f.reset) {
-      l.from = f.cursor;
-      l.fails = 0;
+      came(f.cursor);
       if (f.more || l.more) next = GAP;
     } else {
       const s = await deliver(h, 'changes', {
@@ -193,8 +199,7 @@ async function push(id: string) {
         ...f,
       });
       if (s >= 200 && s < 300) {
-        l.from = f.cursor;
-        l.fails = 0;
+        came(f.cursor);
         if (f.more || l.more) next = GAP;
       } else next = AGAIN[l.fails++] ?? 0;
     }
@@ -211,6 +216,15 @@ async function push(id: string) {
 
 export function mountHooks(app: Hono) {
   journaled.fn = changed;
+  // what had not arrived when the server stopped goes out now, one webhook after another
+  all<Hook & { jseq: number }>(
+    "SELECT h.*, b.jseq FROM hooks h JOIN boards b ON b.id=h.board_id WHERE h.kind='changes' AND b.deleted IS NULL AND h.sent<b.jseq",
+  ).forEach((h, i) => {
+    const l = { from: h.sent!, busy: false, more: false, fails: 0, timer: undefined as NodeJS.Timeout | undefined };
+    lines.set(h.id, l);
+    l.timer = setTimeout(() => push(h.id), GAP + i * 500);
+    l.timer.unref();
+  });
   const me = (c: any) => who(c)?.user;
   const pub = (h: Hook) => ({
     id: h.id,
@@ -260,7 +274,7 @@ export function mountHooks(app: Hono) {
     const id = newId(),
       secret = secretToken();
     run(
-      'INSERT INTO hooks(id,kind,user_id,board_id,url,secret_enc,created) VALUES(?,?,?,?,?,?,?)',
+      'INSERT INTO hooks(id,kind,user_id,board_id,url,secret_enc,created,sent) VALUES(?,?,?,?,?,?,?,(SELECT jseq FROM boards WHERE id=?))',
       id,
       b.data.kind,
       u.id,
@@ -268,6 +282,7 @@ export function mountHooks(app: Hono) {
       url.href,
       seal(secret),
       Date.now(),
+      b.data.board_id || null,
     );
     return c.json({ id, secret });
   });

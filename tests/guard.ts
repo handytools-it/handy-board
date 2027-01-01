@@ -65,7 +65,9 @@ class Sock extends EventEmitter {
   send(b: Uint8Array) {
     this.sent.push(b);
   }
-  close() {
+  code = 0;
+  close(code = 1000) {
+    this.code = code;
     this.readyState = 3;
     this.emit('close');
   }
@@ -433,6 +435,37 @@ try {
   db.exec('DROP TRIGGER full_disk');
   q.save();
   console.log('  ok  a question never loses both the answers and the result');
+
+  // a tab comes back with work after the traces of the board were dropped, while the disk takes nothing
+  {
+    const first = board('carry', [note('old')]),
+      tab = new Y.Doc();
+    Y.applyUpdate(tab, Y.encodeStateAsUpdate(first.doc));
+    first.destroy();
+    run('UPDATE boards SET was=doc, was_e=epoch, was_at=?, epoch=epoch+1 WHERE id=?', Date.now(), 'carry');
+    const now = new Room('carry');
+    rooms.push(now);
+    putEl(tab, note('made-away'));
+    const e = enc.createEncoder();
+    enc.writeVarUint(e, 0);
+    sync.writeSyncStep2(e, tab);
+    const comes = () => {
+      const ws = new Sock();
+      now.join(ws as any, 'host', 'Host', () => 'owner' as Role, now.epoch - 1, false);
+      ws.say(enc.toUint8Array(e));
+      return { code: ws.code, taken: ws.sent.some((b) => Buffer.from(b).includes('"stale"')) };
+    };
+    db.exec("CREATE TRIGGER full_disk BEFORE UPDATE OF doc ON boards BEGIN SELECT RAISE(ABORT,'disk'); END");
+    console.error = () => {};
+    assert.deepEqual(comes(), { code: 1011, taken: false }, 'the tab keeps its work and tries again');
+    console.error = err;
+    db.exec('DROP TRIGGER full_disk');
+    assert.deepEqual(comes(), { code: 4409, taken: true });
+    const disk = new Room('carry');
+    rooms.push(disk);
+    assert.deepEqual([...disk.els().keys()].sort(), ['made-away', 'old']);
+    console.log('  ok  work brought back by a tab counts as taken only when it is on the disk');
+  }
 } finally {
   for (const t of tabs) {
     t.ws.close();

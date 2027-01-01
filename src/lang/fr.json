@@ -1120,6 +1120,7 @@
   "This change is about a cover, the lock of the owner or a question. Somebody who leads the board decides about it.": "Cette modification concerne un cache, le verrou du propriétaire ou une question. Une personne qui anime le tableau en décide.",
   "This change is about somebody else’s private note. Its author or the host decides.": "Ce changement concerne une note privée de quelqu’un d’autre. Son auteur ou la personne qui anime décide.",
   "This proposal is about a question. Somebody who leads the board accepts it.": "Cette proposition concerne une question. Une personne qui anime le tableau l’accepte.",
+  "Undone. What somebody changed after the agent has stayed.": "Annulé. Ce que quelqu’un a modifié après l’agent est resté.",
   "Everyone on the board now sees your slides.": "Tout le monde sur le tableau voit maintenant vos diapositives.",
   "Everyone now sees what you see.": "Tout le monde voit maintenant ce que vous voyez.",
   "{1} is presenting.": "{1} présente.",

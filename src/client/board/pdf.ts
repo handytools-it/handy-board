@@ -16,7 +16,8 @@ const TILE = 2048,
 type Tile = { x: number; y: number; w: number; h: number };
 /** Small PDF writer. `scale` in the answer is how many pixels one unit of the board got in full quality. */
 export async function pdf(E: Engine, o: PdfWish): Promise<{ file: Blob; scale: number } | null> {
-  const c = E.content(),
+  const all = E.outside();
+  const c = E.content(all),
     full = o.how === 'full';
   const boxes =
     o.what === 'frames'
@@ -25,7 +26,7 @@ export async function pdf(E: Engine, o: PdfWish): Promise<{ file: Blob; scale: n
         ? [{ x: c.x - 30, y: c.y - 30, w: c.w + 60, h: c.h + 60 }]
         : [];
   if (!boxes.length) return null;
-  const inside = E.order.map((e) => ({ e, b: bounds(e, E.get) })).filter((x) => boxes.some((b) => overlaps(x.b, b)));
+  const inside = all.map((e) => ({ e, b: bounds(e, E.get) })).filter((x) => boxes.some((b) => overlaps(x.b, b)));
   /** The pictures of one piece of a page are fetched and held only while that piece is drawn, so a board with hundreds of photos does not need them all in memory at once.
    *  Each comes whole, unless it is so small on the page that its small copy has twice the pixels it gets. */
   const withPictures = async (q: Tile, s: number): Promise<(() => void) | null> => {

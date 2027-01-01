@@ -18,7 +18,8 @@ import {
   threadsMap,
   elsMap,
   leadOnly,
-  merge3,
+  MIXED,
+  mix,
   metaMap,
   patchEl,
   putEl,
@@ -811,9 +812,16 @@ export class Room {
     try {
       const title = this.meta().title.trim() || 'Untitled';
       const now = Y.encodeStateAsUpdate(this.doc);
-      // jdoc says which changes of the journal this content holds
+      // jdoc says which changes of the journal this content holds; -1 when the journal could not be written, so after a crash integrations read the whole board again
       this.journal.flush();
-      run('UPDATE boards SET doc=?, title=?, updated=?, jdoc=jseq WHERE id=?', now, title, Date.now(), this.id);
+      run(
+        'UPDATE boards SET doc=?, title=?, updated=?, jdoc=CASE WHEN ? THEN jseq ELSE -1 END WHERE id=?',
+        now,
+        title,
+        Date.now(),
+        this.journal.done ? 1 : 0,
+        this.id,
+      );
       this.dirty = false;
       this.fresh = true;
       this.first = 0;
@@ -1261,9 +1269,9 @@ export class Room {
   }
   /** Nobody is here any more. After the last save, a board that has grown by half since it was last looked at loses its traces; a tab that was away then comes back through carry(). */
   rest() {
-    tidyAsk(this.id, this.els());
     this.save();
     if (this.dirty) return false;
+    tidyAsk(this.id, this.els()); // after the save: by then the result of a question is on the disk, and its answers may go
     this.keep();
     const n = this.size;
     if (!this.dirty && !closing && n > 300e3 && n > (tried.get(this.id) ?? 0) * 1.5)
@@ -1285,7 +1293,7 @@ export class Room {
     return true;
   }
   /** The document as it was before its traces were dropped, held while tabs from that time come back. */
-  past?: { e: number; doc: Y.Doc; els: Map<string, El>; at: number };
+  past?: { e: number; doc: Y.Doc; els: Map<string, El>; at: number; owe?: boolean };
   /** A tab that was away while the traces were dropped still holds the old document, and maybe changes that never got here. It is asked for them the usual way, they go into a copy of the old document, and what that changed is laid on the board. Then the tab starts over. What the copy already has changes nothing, so nothing is taken twice. */
   private carry(ws: WebSocket, who: string, name: string, role: () => Role | null, epoch: number) {
     if (this.past?.e !== epoch) {
@@ -1325,7 +1333,9 @@ export class Room {
             ask();
             return;
           }
-        } else this.json({ t: 'stale', kept: result.kept }, { ws } as Conn);
+        } else if (!result.safe)
+          return ws.close(1011); // not on the disk yet: the tab keeps its work, and comes back with it in a moment
+        else this.json({ t: 'stale', kept: result.kept }, { ws } as Conn);
       } catch (e) {
         console.warn('carry', this.id, (e as Error).message);
       }
@@ -1352,8 +1362,7 @@ export class Room {
       offs.forEach((f) => f());
     }
     let n = 0;
-    const live = elsMap(this.doc),
-      str = (v: unknown) => (typeof v === 'string' ? v : '');
+    const live = elsMap(this.doc);
     this.from(null, () =>
       this.doc.transact(() => {
         for (const id of hit[0]) {
@@ -1381,10 +1390,7 @@ export class Room {
           const p: Record<string, any> = {};
           for (const k of new Set([...Object.keys(was), ...Object.keys(now)]))
             if (JSON.stringify(was[k]) !== JSON.stringify(now[k]))
-              p[k] =
-                (k === 'text' || k === 'desc') && typeof now[k] === 'string'
-                  ? merge3(str(was[k]), now[k], str(cur[k]))
-                  : (now[k] ?? null);
+              p[k] = (MIXED.has(k) ? mix(k, was[k], now[k], cur[k]) : now[k]) ?? null;
           if (Object.keys(p).length) {
             patchEl(this.doc, id, p);
             n++;
@@ -1405,7 +1411,7 @@ export class Room {
         });
       }, by),
     );
-    if (n)
+    if (n || o.owe)
       try {
         this.journal.flush(); // it has a transaction of its own, so it goes first
         tx(() => {
@@ -1413,11 +1419,15 @@ export class Room {
           if (!this.dirty)
             run('UPDATE boards SET was=? WHERE id=? AND was_e=?', Y.encodeStateAsUpdate(o.doc), this.id, o.e);
         });
+        o.owe = this.dirty;
       } catch (e) {
-        this.dirty = true;
-        throw e;
+        console.error('carry', this.id, e);
+        o.owe = this.dirty = true;
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.save(), 5000);
+        this.timer.unref?.();
       }
-    return { kept: n, pending }; // both or none: a crash in between must neither lose the work nor take it twice
+    return { kept: n, pending, safe: !o.owe }; // both or none: a crash in between must neither lose the work nor take it twice
   }
   destroy() {
     clearTimeout(this.beat);

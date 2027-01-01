@@ -9,6 +9,7 @@ import type { Role } from '../../shared/types';
 import type { Live } from '../../shared/valid';
 import { LIVE, idle, liveMessage, readLive } from '../../shared/live';
 import { PROTO, PING } from '../../shared/proto';
+import { MIXED, apart, elsMap, mix, patchEl } from '../../shared/ops';
 import { leavingNow, ownLeave } from '../leave';
 
 const ASK = new Uint8Array([PING]);
@@ -67,6 +68,8 @@ export class Net {
   private beat = Date.now();
   private warns = false;
   private cut: (() => void) | null = null;
+  /** Writing changed here that the server has not confirmed yet, field by field: first what the field held when both sides last agreed, then what was sent since. When the connection comes back and somebody else changed the same table or text meanwhile, both are put together (`mend`), instead of one of them winning. */
+  private own = new Map<string, { id: string; k: string; was: unknown[]; mark?: number }>();
   constructor(
     public id: string,
     public doc: Y.Doc,
@@ -82,6 +85,18 @@ export class Net {
       this.out.push(u);
       if (!this.t) this.t = window.setTimeout(() => this.push(), 40);
       this.guard();
+    });
+    elsMap(doc).observeDeep((evs, tr) => {
+      if (tr.origin === this) return;
+      for (const ev of evs)
+        if (ev.path.length === 1)
+          ev.changes.keys.forEach((c, k) => {
+            const id = String(ev.path[0]),
+              at = id + '/' + k;
+            // a text that is already a shared one (Y.Text) is put together by Yjs itself
+            if (MIXED.has(k) && !this.own.has(at) && !(c.oldValue instanceof Y.AbstractType))
+              this.own.set(at, { id, k, was: [c.oldValue] });
+          });
     });
     this.aware.on('update', ({ added, updated, removed }: any, o: any) => {
       if (o === this) return;
@@ -116,6 +131,46 @@ export class Net {
       this.connect();
     } else if (this.status === 'on' && !document.hidden) this.ask();
   };
+  private field(d: Y.Doc, id: string, k: string): unknown {
+    const v = elsMap(d).get(id)?.get(k);
+    return v instanceof Y.Text ? v.toString() : v;
+  }
+  /** The server has everything that was sent before the question it has just answered. */
+  private agreed() {
+    for (const [at, o] of this.own) {
+      if (o.mark === undefined) continue;
+      o.was.splice(0, o.mark);
+      o.mark = undefined;
+      if (o.was.length === 1 && !this.out.length) this.own.delete(at);
+    }
+  }
+  /** The whole board as the server had it before it got what was done here without a connection. Every field of writing that both sides changed is put together from the two versions. */
+  private mend(u: Uint8Array) {
+    const theirs = new Y.Doc();
+    Y.applyUpdate(theirs, u);
+    const mine = [...this.own.values()].map((o) => ({
+      ...o,
+      now: this.field(this.doc, o.id, o.k),
+      key: (elsMap(this.doc).get(o.id)?.get(o.k) as any)?._item?.id,
+    }));
+    Y.applyUpdate(this.doc, u, this);
+    this.own.clear();
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    this.doc.transact(() => {
+      for (const { id, k, was, now, key } of mine) {
+        if (now === undefined || !elsMap(theirs).has(id) || !elsMap(this.doc).has(id)) continue;
+        const cur = this.field(theirs, id, k),
+          it = (elsMap(theirs).get(id)?.get(k) as any)?._item?.id;
+        // one and the same shared text on both sides: Yjs has done it. Something sent from here just before the break: the server has no other version
+        if ((key && it && key.client === it.client && key.clock === it.clock) || was.some((w) => same(w, cur)))
+          continue;
+        // of what was sent just before the break the server may have got a part: the other person started from the version nearest to theirs
+        const base = was.reduce((b, w) => (apart(w, cur) < apart(b, cur) ? w : b));
+        patchEl(this.doc, id, { [k]: mix(k, base, now, cur) } as any);
+      }
+    }, 'mend');
+    theirs.destroy();
+  }
   /** "Are you there?" No answer in six seconds, while nothing is still on its way out: the connection is dead, however open it looks. The page then says "Offline" and connects again. */
   private ask() {
     const ws = this.ws;
@@ -126,6 +181,7 @@ export class Net {
     }
     this.asked = Date.now();
     this.more = false;
+    if (!this.out.length) for (const o of this.own.values()) o.mark = o.was.length - 1;
     ws.send(ASK);
     clearTimeout(this.pt);
     this.pt = window.setTimeout(() => this.late(ws), 6000);
@@ -186,6 +242,7 @@ export class Net {
     const u = this.out.length > 1 ? Y.mergeUpdates(this.out) : this.out[0];
     this.out = [];
     this.sent = Date.now();
+    for (const o of this.own.values()) o.was.push(this.field(this.doc, o.id, o.k));
     const e = enc.createEncoder();
     enc.writeVarUint(e, 0);
     sync.writeUpdate(e, u);
@@ -228,12 +285,15 @@ export class Net {
     ));
     ws.binaryType = 'arraybuffer';
     this.line = null;
+    // with writing here that the server may not have, the whole board is asked for, not only what is new: see `mend`
+    let both = false;
     ws.onopen = () => {
       this.tries = 0;
       if (!whole) {
         const e = enc.createEncoder();
         enc.writeVarUint(e, 0);
-        sync.writeSyncStep1(e, this.doc);
+        both = this.synced && this.own.size > 0;
+        sync.writeSyncStep1(e, both ? new Y.Doc() : this.doc);
         this.send(e);
       }
       const s = this.aware.getLocalState();
@@ -272,6 +332,7 @@ export class Net {
       if (k === PING) {
         const again = this.more;
         this.asked = 0;
+        this.agreed();
         clearTimeout(this.pt);
         if (again) this.ask();
         else {
@@ -287,7 +348,13 @@ export class Net {
       if (k === 0) {
         const e = enc.createEncoder();
         enc.writeVarUint(e, 0);
-        const t = sync.readSyncMessage(d, e, this.doc, this);
+        let t: number;
+        if (both && b[1] === 1) {
+          both = false;
+          dec.readVarUint(d);
+          t = 1;
+          this.mend(dec.readVarUint8Array(d));
+        } else t = sync.readSyncMessage(d, e, this.doc, this);
         if (enc.length(e) > 1) {
           this.send(e);
           // the answer to "what do you lack?" carries what was made here without a connection

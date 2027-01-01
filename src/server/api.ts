@@ -279,9 +279,11 @@ export function mountApi(app: Hono) {
     u = user(c);
     demoRoom(u);
     // a big request without a board in it: a broken or interrupted file, not a wish for an empty board
-    if (file && !b.els?.length) throw new Fail('bad_file');
+    // a board without elements can still hold comments and a plan: it comes back from a copy like any other
+    const filled = !!b.els?.length || (!!b.els && (!!b.comments?.length || !!b.plan));
+    if (file && !filled) throw new Fail('bad_file');
     const space = into(u, b.space);
-    if (b.els?.length) {
+    if (filled) {
       if (!spare(30e6)) throw new Fail('files_full', 413);
       if (!env.local && limited('import:' + u.id, 60, 600e3)) throw new Fail('slow_down', 429);
       /* on one's own computer a copy of all boards is read back in one go */ const id = boardFromFile(

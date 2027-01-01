@@ -1120,6 +1120,7 @@
   "This change is about a cover, the lock of the owner or a question. Somebody who leads the board decides about it.": "Diese Änderung betrifft eine Abdeckung, die Sperre des Eigentümerkontos oder eine Frage. Darüber entscheidet eine Person, die das Board leitet.",
   "This change is about somebody else’s private note. Its author or the host decides.": "Diese Änderung betrifft eine private Notiz einer anderen Person. Darüber entscheidet, wer sie geschrieben hat oder die Tafel leitet.",
   "This proposal is about a question. Somebody who leads the board accepts it.": "Dieser Vorschlag betrifft eine Frage. Annehmen kann ihn eine Person, die das Board leitet.",
+  "Undone. What somebody changed after the agent has stayed.": "Rückgängig gemacht. Was jemand nach dem Agenten geändert hat, ist geblieben.",
   "Everyone on the board now sees your slides.": "Alle auf dem Board sehen jetzt deine Folien.",
   "Everyone now sees what you see.": "Alle sehen jetzt, was du siehst.",
   "{1} is presenting.": "{1} präsentiert.",

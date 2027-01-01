@@ -292,6 +292,14 @@ test('a text changed by two people who did not see each other keeps both changes
     'nasz plan na drugi kwartał',
   );
   assert.equal(merge3('a', 'a', 'b'), 'b');
+  // longer than can be compared word with word: still only what each person changed goes in
+  const w = Array.from({ length: 3000 }, (_, i) => 'word' + (i % 2900)),
+    long = merge3(
+      w.join(' '),
+      ['START', ...w.slice(1, -1), 'END'].join(' '),
+      [...w.slice(0, 1500), 'MIDDLE', ...w.slice(1501)].join(' '),
+    );
+  assert.equal(long, ['START', ...w.slice(1, 1500), 'MIDDLE', ...w.slice(1501, -1), 'END'].join(' '));
   assert.equal(merge3('a', 'b', 'a'), 'b');
   assert.equal(merge3('a', 'b', 'b'), 'b');
   assert.equal(merge3('raz dwa trzy cztery', 'raz DWA trzy cztery', 'RAZ dwa trzy CZTERY'), 'RAZ DWA trzy CZTERY');

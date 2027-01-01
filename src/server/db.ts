@@ -106,6 +106,11 @@ const lacks = (t: string, col: string) =>
     .all()
     .some((c: any) => c.name === col);
 if (lacks('boards', 'jdoc')) db.exec('ALTER TABLE boards ADD COLUMN jdoc INT');
+// up to which change of its board a webhook has got everything
+if (lacks('hooks', 'sent')) {
+  db.exec('ALTER TABLE hooks ADD COLUMN sent INT');
+  db.exec("UPDATE hooks SET sent=(SELECT jseq FROM boards b WHERE b.id=hooks.board_id) WHERE kind='changes'");
+}
 if (lacks('invites', 'mail'))
   db.exec('ALTER TABLE invites ADD COLUMN mail TEXT; ALTER TABLE invites ADD COLUMN tail TEXT');
 if (lacks('users', 'totp'))
